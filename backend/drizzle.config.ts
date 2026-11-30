@@ -10,6 +10,6 @@ export default defineConfig({
       process: { env: Record<string, string | undefined> };
     }).process.env.DATABASE_URL!,
   },
-  // THIS IS THE SHIELD: It tells Drizzle to only touch this one table
-  tablesFilter: ['jiko_students'],
+  // Manages jiko_students + all new Venn tables while shielding department_directory & lead-pipeline
+  tablesFilter: ['jiko_students', 'venn_*'],
 });

@@ -1,1 +1,66 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --venn-canvas: #fafafa;
+  --venn-surface: #ffffff;
+  --venn-ink: #0f1115;
+  --venn-muted: #525866;
+  --venn-border: #e2e5eb;
+  --venn-cobalt: #0047ff;
+  --venn-cobalt-tint: #eef3ff;
+}
+
+.dark {
+  --venn-canvas: #090b0f;
+  --venn-surface: #11141b;
+  --venn-ink: #f4f6fa;
+  --venn-muted: #949ba8;
+  --venn-border: #202530;
+  --venn-cobalt: #336dff;
+  --venn-cobalt-tint: rgba(51, 109, 255, 0.14);
+}
+
+@theme inline {
+  --color-venn-canvas: var(--venn-canvas);
+  --color-venn-surface: var(--venn-surface);
+  --color-venn-ink: var(--venn-ink);
+  --color-venn-muted: var(--venn-muted);
+  --color-venn-border: var(--venn-border);
+  --color-venn-cobalt: var(--venn-cobalt);
+  --color-venn-cobalt-tint: var(--venn-cobalt-tint);
+
+  --font-display: "Sora", system-ui, sans-serif;
+  --font-label: "Montserrat", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--venn-canvas);
+    color: var(--venn-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+  }
+}
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 639px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}

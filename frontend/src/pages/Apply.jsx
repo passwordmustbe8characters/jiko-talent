@@ -1,434 +1,1287 @@
-import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  ShieldCheck,
+  Users,
+  SkipForward,
+  Lock,
+  AlertCircle,
+} from 'lucide-react';
+import { VennLogo } from '../components/VennMark';
+import ThemeSwitch from '../components/ThemeSwitch';
 
-// Skill chips shown on the form. Keep labels free of commas (they are joined with commas on submit).
-const SKILL_GROUPS = {
-  Frontend: ['JavaScript', 'TypeScript', 'React', 'Next.js', 'Vue', 'HTML/CSS', 'Tailwind CSS'],
-  Backend: ['Node.js', 'Express', 'Python', 'Django', 'Flask', 'FastAPI', 'Java', 'Spring Boot', 'C#/.NET', 'PHP', 'Laravel', 'Go', 'REST APIs'],
-  Databases: ['SQL', 'PostgreSQL', 'MySQL', 'MongoDB', 'Firebase'],
-  Mobile: ['Flutter', 'React Native', 'Kotlin', 'Swift', 'Android'],
-  'Data & AI': ['Machine Learning', 'Deep Learning', 'Computer Vision', 'NLP', 'Data Analysis', 'Pandas/NumPy', 'Power BI/Tableau', 'Excel'],
-  'Cloud, Security & Systems': ['Docker', 'AWS', 'Linux', 'Git/GitHub', 'CI/CD', 'Networking', 'Cybersecurity', 'Embedded/IoT'],
-  Design: ['UI/UX Design', 'Figma', 'Graphic Design'],
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const EASE_LUCID = [0.22, 1, 0.36, 1];
+
+const STORAGE_KEYS = {
+  step: 'venn_apply_step',
+  data: 'venn_apply_data',
+  review: 'venn_apply_review',
 };
 
+const ENGINEERING_SKILL_GROUPS = {
+  Frontend: [
+    'JavaScript',
+    'TypeScript',
+    'React',
+    'Next.js',
+    'Vue',
+    'HTML/CSS',
+    'Tailwind CSS',
+  ],
+  Backend: [
+    'Node.js',
+    'Express',
+    'Python',
+    'Django',
+    'FastAPI',
+    'PHP',
+    'Laravel',
+    'Go',
+    'Java',
+    'C#/.NET',
+    'REST APIs',
+  ],
+  Databases: ['PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'Firebase', 'Supabase'],
+  Mobile: ['Flutter', 'React Native', 'Kotlin', 'Swift'],
+  'Cloud & Data': [
+    'Docker',
+    'AWS',
+    'Linux',
+    'Git/GitHub',
+    'CI/CD',
+    'Data Analysis',
+    'Machine Learning',
+  ],
+};
+
+const DESIGN_SKILL_GROUPS = {
+  'UI/UX & Product': [
+    'UI/UX Design',
+    'Figma',
+    'Design Systems',
+    'Prototyping',
+    'Wireframing',
+    'Framer',
+    'UX Writing',
+  ],
+  'Brand & Graphic': [
+    'Brand Identity',
+    'Graphic Design',
+    'Adobe Illustrator',
+    'Adobe Photoshop',
+    'Packaging Design',
+    'Typography',
+    'Motion Design',
+  ],
+};
+
+const ENGINEERING_SKILLS_SET = new Set(Object.values(ENGINEERING_SKILL_GROUPS).flat());
+const DESIGN_SKILLS_SET = new Set(Object.values(DESIGN_SKILL_GROUPS).flat());
+
+const QUICK_CITIES = ['Lagos', 'Abuja', 'Enugu', 'Port Harcourt', 'Ibadan', 'Remote (Nigeria)'];
+
+const TRACK_OPTIONS = [
+  { value: 'frontend', label: 'Frontend Engineering', hint: 'React, Next.js, Vue, Tailwind' },
+  { value: 'backend', label: 'Backend Engineering', hint: 'Node, Python, PHP, Go, APIs' },
+  { value: 'fullstack', label: 'Full-Stack Engineering', hint: 'End-to-end web products' },
+  { value: 'ui_ux', label: 'UI/UX Product Design', hint: 'Figma, product systems, prototypes' },
+  { value: 'brand_design', label: 'Brand & Graphic Design', hint: 'Identity, packaging, Illustrator' },
+];
+
+const CAREER_STAGES = [
+  { value: 'Final-Year Student', label: 'Final-Year Student', hint: 'Wrapping up degree / capstone' },
+  { value: 'Fresh Graduate (0–1 yr)', label: 'Fresh Graduate (0–1 yr)', hint: 'Recently graduated or in NYSC' },
+  { value: 'Early-Career (1–2 yrs)', label: 'Early-Career Builder (1–2 yrs)', hint: 'Shipped client or startup work' },
+  { value: 'Bootcamp / Self-Taught', label: 'Bootcamp / Self-Taught', hint: 'HNG, AltSchool, Genesys, or self-taught' },
+];
+
+const NYSC_OPTIONS = [
+  { value: 'Completed', label: 'NYSC Completed' },
+  { value: 'Currently Serving', label: 'Currently Serving (Seeking PPA)' },
+  { value: 'Awaiting Mobilization', label: 'Awaiting Mobilization' },
+  { value: 'Student / Not Applicable', label: 'Still in School / Exempted' },
+];
+
+const PAY_BANDS = [
+  { value: '₦100k–₦150k/mo', label: '₦100k–₦150k / month' },
+  { value: '₦150k–₦220k/mo', label: '₦150k–₦220k / month' },
+  { value: '₦220k–₦300k/mo', label: '₦220k–₦300k / month' },
+  { value: '₦300k–₦450k/mo', label: '₦300k–₦450k / month' },
+  { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance' },
+];
+
 const EMPTY_FORM = {
-  matricNumber: '', name: '', email: '', whatsappNumber: '',
-  roleInProject: '', isGroupProject: '', projectTitle: '',
-  driveLink: '', githubLink: '',
-  skills: '',        // combined text sent to the backend, e.g. "React, Node.js, Rust"
-  skillsPicked: [],  // chips the student tapped
-  skillsOther: '',   // anything typed in "Anything else?"
-  shareConsent: ''   // 'Yes' or 'No'
+  name: '',
+  email: '',
+  whatsappNumber: '',
+  city: '',
+  careerStage: '',
+  nyscStatus: '',
+  track: '',
+  salaryExpectation: '',
+  roleInProject: '',
+  isGroupProject: '',
+  projectTitle: '',
+  githubLink: '',
+  driveLink: '',
+  skills: '',
+  skillsPicked: [],
+  skillsOther: '',
+  shareConsent: 'Yes',
+  honestyConfirmed: false,
+};
+
+// Vertical scroll-like fade-up transition between questions
+const SCROLL_STEP_VARIANTS = {
+  enter: (dir) => ({
+    opacity: 0,
+    y: dir > 0 ? 40 : -40,
+    filter: 'blur(4px)',
+  }),
+  center: {
+    opacity: 1,
+    y: 0,
+    filter: 'blur(0px)',
+  },
+  exit: (dir) => ({
+    opacity: 0,
+    y: dir > 0 ? -40 : 40,
+    filter: 'blur(4px)',
+  }),
 };
 
 const combineSkills = (picked, other) =>
   [...picked, ...other.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean)].join(', ');
 
-function SkillPicker({ picked, other, onChange, onEnter }) {
+function trackLabelOf(value) {
+  return TRACK_OPTIONS.find((t) => t.value === value)?.label || value;
+}
+
+function isDesignTrackValue(track) {
+  return track === 'ui_ux' || track === 'brand_design';
+}
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+const URL_REGEX = /^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/[^\s]*)?$/i;
+
+function normalizeUrl(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return '';
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+function validateQuestion(q, data) {
+  const val = String(data[q.id] || '').trim();
+
+  if (q.type === 'skills') {
+    if (!data.skills.trim()) return 'Select at least one skill or tool you personally used.';
+    return '';
+  }
+
+  if (!val) {
+    return q.optional ? '' : `Please enter your ${q.label.toLowerCase()}.`;
+  }
+
+  if (q.type === 'email') {
+    if (!EMAIL_REGEX.test(val)) {
+      return 'Enter a valid email address with an @ domain (e.g. name@gmail.com or you@school.edu.ng).';
+    }
+  }
+
+  if (q.type === 'url') {
+    if (/\s/.test(val) || !URL_REGEX.test(val)) {
+      return 'Add a valid link with a domain, e.g. github.com/you/repo or behance.net/you.';
+    }
+  }
+
+  if (q.type === 'tel') {
+    const digits = val.replace(/\D/g, '');
+    if (digits.length < 10 || digits.length > 15) {
+      return 'Enter a valid WhatsApp number (e.g. +234 803 000 0000 or 08030000000).';
+    }
+  }
+
+  return '';
+}
+
+function SkillPicker({ isDesign, picked, other, onChange, onEnter }) {
+  const activeGroups = isDesign ? DESIGN_SKILL_GROUPS : ENGINEERING_SKILL_GROUPS;
+  const lockedGroups = isDesign ? ENGINEERING_SKILL_GROUPS : DESIGN_SKILL_GROUPS;
+  const lockedLabel = isDesign
+    ? 'Engineering · Available on Engineering tracks'
+    : 'Design & Brand · Available on Design tracks';
+
   const toggle = (skill) =>
-    onChange(picked.includes(skill) ? picked.filter((s) => s !== skill) : [...picked, skill], other);
+    onChange(
+      picked.includes(skill) ? picked.filter((s) => s !== skill) : [...picked, skill],
+      other
+    );
 
   return (
-    <div className="space-y-6">
-      {Object.entries(SKILL_GROUPS).map(([group, skills]) => (
-        <div key={group}>
-          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">{group}</p>
-          <div className="flex flex-wrap gap-2">
-            {skills.map((skill) => (
-              <button
-                type="button"
-                key={skill}
-                onClick={() => toggle(skill)}
-                className={`px-4 py-2 rounded-full border-2 text-sm font-bold transition-all cursor-pointer ${
-                  picked.includes(skill)
-                    ? 'border-rose-900 bg-rose-50 text-rose-900'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                }`}
-              >
-                {skill}
-              </button>
-            ))}
+    <div className="space-y-5">
+      {/* Active Track Skills */}
+      <div className="space-y-4">
+        {Object.entries(activeGroups).map(([group, skills]) => (
+          <div key={group}>
+            <p className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-muted mb-2">
+              {group}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {skills.map((skill) => {
+                const active = picked.includes(skill);
+                return (
+                  <button
+                    type="button"
+                    key={skill}
+                    onClick={() => toggle(skill)}
+                    className={`px-3.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+                      active
+                        ? 'border-venn-cobalt bg-venn-cobalt-tint text-venn-cobalt'
+                        : 'border-venn-border bg-venn-surface text-venn-muted hover:border-venn-ink/40 hover:text-venn-ink'
+                    }`}
+                  >
+                    {skill}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      ))}
-      <div>
-        <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Anything else?</p>
+        ))}
+      </div>
+
+      {/* Custom Additional Tools */}
+      <div className="pt-1">
+        <p className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-muted mb-2">
+          Anything else?
+        </p>
         <input
           type="text"
           value={other}
           onChange={(e) => onChange(picked, e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && onEnter && onEnter()}
-          placeholder="e.g., Rust, Unity, Solidity (separate with commas)"
-          className="w-full text-lg bg-transparent border-b-2 border-slate-300 py-2 focus:outline-none focus:border-rose-900 transition-colors font-['Alan_Sans',_sans-serif] text-slate-900 placeholder-slate-300"
+          onKeyDown={(e) => e.key === 'Enter' && onEnter?.()}
+          placeholder={
+            isDesign
+              ? 'e.g. Blender, After Effects, CorelDraw (separate with commas)'
+              : 'e.g. Rust, GraphQL, Solidity (separate with commas)'
+          }
+          className="w-full text-sm sm:text-base bg-transparent border-b-2 border-venn-border py-2 focus:outline-none focus:border-venn-cobalt transition-colors text-venn-ink placeholder:text-venn-muted/50"
         />
+      </div>
+
+      {/* Disabled Opposite-Domain Skills (Visibility without Clutter) */}
+      <div className="pt-4 border-t border-venn-border/70 space-y-3">
+        <div className="flex items-center gap-1.5 text-venn-muted/75">
+          <Lock className="w-3 h-3 shrink-0" />
+          <span className="font-label text-[10px] font-semibold uppercase tracking-[0.14em]">
+            {lockedLabel}
+          </span>
+        </div>
+
+        <div className="space-y-3 opacity-45 select-none">
+          {Object.entries(lockedGroups).map(([group, skills]) => (
+            <div key={group} className="flex flex-wrap items-center gap-1.5">
+              <span className="font-mono text-[10px] text-venn-muted mr-1">{group}:</span>
+              {skills.map((skill) => (
+                <button
+                  type="button"
+                  key={skill}
+                  disabled
+                  aria-disabled="true"
+                  className="px-2.5 py-1 rounded-md border border-venn-border bg-venn-canvas text-[11px] font-medium text-venn-muted cursor-not-allowed"
+                >
+                  {skill}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
 }
 
+function SmoothVerticalExpand({ children }) {
+  const innerRef = useRef(null);
+  const [height, setHeight] = useState('auto');
+
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setHeight(entry.contentRect.height);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <motion.div
+      initial={false}
+      animate={{ height }}
+      transition={{ duration: 0.28, ease: EASE_LUCID }}
+      className="overflow-hidden"
+    >
+      <div ref={innerRef}>{children}</div>
+    </motion.div>
+  );
+}
+
+function ApplyHeader({ teamGroupId }) {
+  return (
+    <header className="sticky top-0 z-40 bg-venn-canvas/85 backdrop-blur-xl border-b border-venn-border">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Link to="/" className="flex items-center select-none">
+  <VennLogo className="h-6 sm:h-7 w-auto" />
+</Link>
+          <span className="text-venn-border">/</span>
+          <span className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-muted">
+            {teamGroupId ? 'Teammate Invite' : 'Talent Pool'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <ThemeSwitch className="text-venn-ink/80! hover:text-venn-ink! hover:bg-venn-border/40!" />
+          <Link
+            to="/"
+            className="text-xs font-medium text-venn-muted hover:text-venn-ink transition"
+          >
+            For Employers
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}
+
 export default function Apply() {
   const [searchParams] = useSearchParams();
-  const teamGroupId = searchParams.get('groupId'); 
+  const teamGroupId = searchParams.get('groupId');
   const navigate = useNavigate();
 
   const [currentStep, setCurrentStep] = useState(() => {
-    const saved = localStorage.getItem('jiko_currentStep');
-    return saved !== null ? JSON.parse(saved) : 0;
+    const saved = localStorage.getItem(STORAGE_KEYS.step);
+    return saved !== null ? Number(JSON.parse(saved)) || 0 : 0;
   });
 
+  const [direction, setDirection] = useState(1);
+
   const [formData, setFormData] = useState(() => {
-    const saved = localStorage.getItem('jiko_formData');
+    const saved = localStorage.getItem(STORAGE_KEYS.data);
     return saved !== null ? { ...EMPTY_FORM, ...JSON.parse(saved) } : EMPTY_FORM;
   });
 
   const [isReviewing, setIsReviewing] = useState(() => {
-    const saved = localStorage.getItem('jiko_isReviewing');
-    return saved !== null ? JSON.parse(saved) : false;
+    const saved = localStorage.getItem(STORAGE_KEYS.review);
+    return saved !== null ? Boolean(JSON.parse(saved)) : false;
   });
 
-  // NEW: Tracks which specific field is currently being edited inline
+  const [fieldError, setFieldError] = useState('');
   const [editingField, setEditingField] = useState(null);
-
-  const [submitState, setSubmitState] = useState('idle'); 
+  const [submitState, setSubmitState] = useState('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [generatedGroupId, setGeneratedGroupId] = useState(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
 
-  const updateSkills = (picked, other) =>
-    setFormData((prev) => ({ ...prev, skillsPicked: picked, skillsOther: other, skills: combineSkills(picked, other) }));
-
-  const isAnswered = (q) => (q.type === 'skills' ? formData.skills.trim().length > 0 : Boolean(formData[q.id]));
-
-  useEffect(() => {
-    localStorage.setItem('jiko_currentStep', JSON.stringify(currentStep));
-    localStorage.setItem('jiko_formData', JSON.stringify(formData));
-    localStorage.setItem('jiko_isReviewing', JSON.stringify(isReviewing));
-  }, [currentStep, formData, isReviewing]);
+  const isDesignTrack = isDesignTrackValue(formData.track);
 
   const questions = [
-    { id: 'matricNumber', question: "What is your Matriculation Number?", type: "text", placeholder: "e.g., 2022/244823" },
-    { id: 'name', question: "What is your full name?", type: "text", placeholder: "As it appears on your project" },
-    { id: 'email', question: "What is your email address?", type: "email", placeholder: "you@example.com" },
-    { id: 'whatsappNumber', question: "What is your WhatsApp number?", type: "tel", placeholder: "e.g., +234..." },
-    { id: 'roleInProject', question: "What was your exact role on this project?", type: "text", placeholder: "e.g., Frontend Developer, Data Analyst" }
+    {
+      id: 'name',
+      label: 'Full Name',
+      question: "What's your full name?",
+      type: 'text',
+      placeholder: 'e.g. Chinedu Eze',
+    },
+    {
+      id: 'email',
+      label: 'Email',
+      question: "What's your best email address?",
+      type: 'email',
+      placeholder: 'you@gmail.com',
+      subtitle:
+        'Use an active email. If you have a .edu.ng school email, using it speeds up student/grad verification.',
+    },
+    {
+      id: 'whatsappNumber',
+      label: 'WhatsApp',
+      question: "What's your WhatsApp number?",
+      type: 'tel',
+      placeholder: '+234 803 000 0000',
+      subtitle:
+        'We send your formal 10-minute review invite by email first, followed by a quick WhatsApp Business heads-up so you never miss a slot ',
+    },
+    {
+      id: 'city',
+      label: 'Location',
+      question: 'Where are you currently based?',
+      type: 'city',
+      placeholder: 'Type your city or tap a quick option below',
+    },
+    {
+      id: 'careerStage',
+      label: 'Career Stage',
+      question: 'Which best describes where you are right now?',
+      type: 'cards',
+      options: CAREER_STAGES,
+    },
+    {
+      id: 'nyscStatus',
+      label: 'NYSC Status',
+      question: "What's your NYSC status?",
+      type: 'cards',
+      options: NYSC_OPTIONS,
+      subtitle: 'Helps us match you to NYSC PPA roles as well as full-time junior hires.',
+    },
+    {
+      id: 'track',
+      label: 'Primary Track',
+      question: 'Which track are you strongest in?',
+      type: 'cards',
+      options: TRACK_OPTIONS,
+    },
+    {
+      id: 'salaryExpectation',
+      label: 'Monthly Pay',
+      question: "What's your target monthly pay band?",
+      type: 'cards',
+      options: PAY_BANDS,
+      subtitle: 'We only route you to startups and agencies whose budget fits your range.',
+    },
+    {
+      id: 'roleInProject',
+      label: 'Project Role',
+      question: 'What was your exact role on your strongest shipped project?',
+      type: 'text',
+      placeholder: isDesignTrack
+        ? 'e.g. Lead Brand Designer, Product UI Designer'
+        : 'e.g. Frontend Developer, Backend API Engineer',
+    },
   ];
 
   if (!teamGroupId) {
-    questions.push({ id: 'isGroupProject', question: "Was this a group project?", type: "radio", options: ["Yes", "No"] });
-    questions.push({ id: 'projectTitle', question: "What is the title of your capstone project?", type: "text", placeholder: "Project Title" });
-    questions.push({ 
-      id: 'driveLink', 
-      question: "Paste your Google Drive link.", 
-      type: "url", 
-      placeholder: "https://drive.google.com/...",
-      subtitle: "Please ensure this folder contains your Project Report, Demo Video, and Presentation assets. Make sure link sharing is set to 'Anyone with the link'."
-    });
-    questions.push({ id: 'githubLink', question: "Link to your GitHub Repository.", type: "url", placeholder: "https://github.com/..." });
+    questions.push(
+      {
+        id: 'isGroupProject',
+        label: 'Team Project',
+        question: 'Did you build this project with teammates?',
+        type: 'cards',
+        options: [
+          {
+            value: 'Yes',
+            label: 'Yes — team project',
+            hint: "You'll get an invite link so teammates skip re-uploading links",
+          },
+          { value: 'No', label: 'No — solo build', hint: 'Built independently from start to finish' },
+        ],
+      },
+      {
+        id: 'projectTitle',
+        label: 'Project Name',
+        question: 'What is the name of your strongest shipped project?',
+        type: 'text',
+        placeholder: isDesignTrack
+          ? 'e.g. Green Pureblend Brand Identity & Packaging'
+          : 'e.g. CampusGate Auth System',
+      },
+      {
+        id: 'githubLink',
+        label: isDesignTrack ? 'Portfolio / File Link' : 'GitHub / Live Repo',
+        question: isDesignTrack
+          ? 'Paste your strongest portfolio, Behance, or Figma link.'
+          : 'Paste your GitHub repo or live project link.',
+        type: 'url',
+        placeholder: isDesignTrack
+          ? 'https://behance.net/your-work or figma.com/...'
+          : 'https://github.com/username/project',
+        subtitle:
+          'This is what you will walk us through in a 10-minute live review—make sure it is genuinely yours.',
+      },
+      {
+        id: 'driveLink',
+        label: 'Secondary Link',
+        question: 'Got a live demo URL or extra portfolio folder? (Optional)',
+        type: 'url',
+        optional: true,
+        placeholder: 'https://your-live-app.vercel.app or drive.google.com/...',
+        subtitle:
+          'If you have a deployed site, prototype, or Drive case study, drop it here. Otherwise skip.',
+      }
+    );
   }
 
-  // Asked of everyone, teammates included, so each student's skills are their own
   questions.push({
     id: 'skills',
-    question: "Which skills and tools did you personally use on this project?",
-    type: "skills",
-    subtitle: "Tap everything that applies. You can add anything we missed at the bottom."
-  });
-  questions.push({
-    id: 'shareConsent',
-    question: "Can we share your profile with companies that may want to hire you?",
-    type: "radio",
-    options: ["Yes", "No"],
-    subtitle: "We would share your name, project and skills. You can ask us to stop at any time."
+    label: 'Skills & Tools',
+    question: 'Which skills and tools did you personally use?',
+    type: 'skills',
+    subtitle: 'Tap everything you can comfortably defend live on a call.',
   });
 
-  const currentQ = questions[currentStep];
+  const safeStep = Math.min(currentStep, questions.length - 1);
+  const currentQ = questions[safeStep];
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.step, JSON.stringify(safeStep));
+    localStorage.setItem(STORAGE_KEYS.data, JSON.stringify(formData));
+    localStorage.setItem(STORAGE_KEYS.review, JSON.stringify(isReviewing));
+  }, [safeStep, formData, isReviewing]);
+
+  const updateSkills = (picked, other) => {
+    setFieldError('');
+    setFormData((prev) => ({
+      ...prev,
+      skillsPicked: picked,
+      skillsOther: other,
+      skills: combineSkills(picked, other),
+    }));
+  };
+
+  // Keep picked skills clean if the user switches between Engineering and Design tracks
+  const updateField = (fieldId, value) => {
+    setFieldError('');
+    setFormData((prev) => {
+      if (fieldId === 'track') {
+        const nextIsDesign = isDesignTrackValue(value);
+        const allowed = nextIsDesign ? DESIGN_SKILLS_SET : ENGINEERING_SKILLS_SET;
+        const filteredPicked = prev.skillsPicked.filter((s) => allowed.has(s));
+        return {
+          ...prev,
+          track: value,
+          skillsPicked: filteredPicked,
+          skills: combineSkills(filteredPicked, prev.skillsOther),
+        };
+      }
+      return { ...prev, [fieldId]: value };
+    });
+  };
+
+  const isAnswered = (q) => {
+    if (q.optional) return true;
+    if (q.type === 'skills') return formData.skills.trim().length > 0;
+    return String(formData[q.id] || '').trim().length > 0;
+  };
 
   const handleNext = () => {
-    if (!isAnswered(currentQ) && currentQ.type !== 'radio') return;
-    if (currentStep < questions.length - 1) {
-      setCurrentStep(prev => prev + 1);
+    const err = validateQuestion(currentQ, formData);
+    if (err) {
+      setFieldError(err);
+      return;
+    }
+
+    // Auto-normalize URLs cleanly before moving on
+    if (currentQ.type === 'url' && formData[currentQ.id]?.trim()) {
+      updateField(currentQ.id, normalizeUrl(formData[currentQ.id]));
+    }
+
+    setFieldError('');
+    setDirection(1);
+    if (safeStep < questions.length - 1) {
+      setCurrentStep(safeStep + 1);
     } else {
       setIsReviewing(true);
     }
   };
 
   const handleBack = () => {
+    setFieldError('');
+    setDirection(-1);
     if (isReviewing) {
       setIsReviewing(false);
-    } else if (currentStep > 0) {
-      setCurrentStep(prev => prev - 1);
+    } else if (safeStep > 0) {
+      setCurrentStep(safeStep - 1);
     }
   };
 
+  const handleCardPick = (fieldId, value) => {
+    updateField(fieldId, value);
+    setDirection(1);
+    setTimeout(() => {
+      if (safeStep < questions.length - 1) {
+        setCurrentStep(safeStep + 1);
+      } else {
+        setIsReviewing(true);
+      }
+    }, 150);
+  };
+
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && isAnswered(currentQ) && currentQ.type !== 'radio') {
+    if (e.key === 'Enter' && currentQ.type !== 'cards') {
+      e.preventDefault();
       handleNext();
     }
   };
 
   const submitProfile = async () => {
+    // Re-validate every field before submitting (catches inline edits)
+    for (const q of questions) {
+      const err = validateQuestion(q, formData);
+      if (err) {
+        setSubmitState('error');
+        setErrorMessage(`${q.label}: ${err}`);
+        return;
+      }
+    }
+
+    if (!formData.honestyConfirmed) {
+      setSubmitState('error');
+      setErrorMessage('Please tick the ownership & live-review declaration before submitting.');
+      return;
+    }
+
     setSubmitState('loading');
     setErrorMessage('');
-    
+
     try {
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-      const response = await fetch(`${API_URL}/api/apply`, {
+      const payload = {
+        ...formData,
+        githubLink: normalizeUrl(formData.githubLink),
+        driveLink: normalizeUrl(formData.driveLink),
+        teamGroupId,
+      };
+
+      const response = await fetch(`${API_BASE}/api/apply`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, teamGroupId })
+        body: JSON.stringify(payload),
       });
-      
+
       const data = await response.json();
-      
+
       if (response.ok) {
         setSubmitState('success');
         if (data.generatedGroupId) setGeneratedGroupId(data.generatedGroupId);
-        localStorage.removeItem('jiko_currentStep');
-        localStorage.removeItem('jiko_formData');
-        localStorage.removeItem('jiko_isReviewing');
+        localStorage.removeItem(STORAGE_KEYS.step);
+        localStorage.removeItem(STORAGE_KEYS.data);
+        localStorage.removeItem(STORAGE_KEYS.review);
       } else {
         setSubmitState('error');
-        setErrorMessage(data.error);
+        setErrorMessage(data.error || 'Could not save your profile.');
       }
     } catch {
       setSubmitState('error');
-      setErrorMessage("Network error. Make sure the backend is running.");
+      setErrorMessage('Network error. Make sure the backend server is running.');
     }
   };
 
-  const copyToClipboard = () => {
+  const copyInviteLink = async () => {
     const link = `${window.location.origin}/apply?groupId=${generatedGroupId}`;
-    navigator.clipboard.writeText(link);
-    alert("Invite link copied to clipboard!");
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopiedInvite(true);
+      setTimeout(() => setCopiedInvite(false), 2000);
+    } catch {
+      // Clipboard fallback
+    }
   };
 
-  // SUCCESS SCREEN
+  const currentValidBadge =
+    (currentQ.type === 'email' || currentQ.type === 'url' || currentQ.type === 'tel') &&
+    String(formData[currentQ.id] || '').trim().length > 0 &&
+    !validateQuestion(currentQ, formData);
+
+  // 1. SUCCESS SCREEN
   if (submitState === 'success') {
     return (
-      <div className="min-h-screen bg-[#F4F4F0] flex flex-col items-center justify-center p-6 selection:bg-rose-200 text-slate-900">
-        <div className="max-w-xl w-full text-center space-y-6">
-          <div className="w-20 h-20 bg-rose-900 text-white rounded-full flex items-center justify-center mx-auto shadow-lg shadow-rose-900/30">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={3} stroke="currentColor" className="w-10 h-10">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
-            </svg>
-          </div>
-          <h1 className="text-4xl font-bold font-['Sora',_sans-serif] text-slate-900">Profile Vetted & Saved!</h1>
-          <p className="text-lg text-slate-600 font-['Alan_Sans',_sans-serif]">Your capstone project is now officially in the Jiko Talent pool.</p>
-          
-          {generatedGroupId && (
-            <div className="mt-8 p-6 bg-white border border-rose-900/20 rounded-2xl shadow-xl space-y-4">
-              <h2 className="text-xl font-bold text-rose-900 font-['Sora',_sans-serif]">Invite Your Teammates</h2>
-              <p className="text-sm text-slate-600 font-['Alan_Sans',_sans-serif]">Share this link with your team. They won't need to re-upload the project links!</p>
-              <div className="flex items-center gap-2 bg-slate-100 p-3 rounded-lg border border-slate-200 overflow-hidden">
-                <span className="text-xs text-slate-500 truncate flex-grow text-left">
-                 {window.location.origin}/apply?groupId={generatedGroupId}
-                </span>
-                <button onClick={copyToClipboard} className="bg-rose-900 text-white px-4 py-2 rounded text-xs font-bold hover:bg-rose-950 transition cursor-pointer flex-shrink-0">
-                  Copy Link
-                </button>
-              </div>
+      <div className="min-h-screen bg-venn-canvas text-venn-ink flex flex-col selection:bg-venn-cobalt selection:text-white">
+        <ApplyHeader teamGroupId={teamGroupId} />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <motion.div
+            initial={{ opacity: 0, y: 20, filter: 'blur(4px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            transition={{ duration: 0.32, ease: EASE_LUCID }}
+            className="max-w-lg w-full rounded-2xl border border-venn-border bg-venn-surface p-8 text-center space-y-5 shadow-[0_24px_60px_-28px_rgba(15,17,21,0.16)]"
+          >
+            <div className="w-14 h-14 rounded-2xl bg-venn-cobalt-tint text-venn-cobalt flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-7 h-7" />
             </div>
-          )}
 
-          <button onClick={() => navigate('/')} className="mt-8 text-rose-900 font-bold text-sm hover:underline cursor-pointer">
-            Return to Homepage
-          </button>
-        </div>
+            <div className="space-y-2">
+              <p className="font-label text-[10px] font-semibold uppercase tracking-[0.16em] text-venn-cobalt">
+                Profile Saved
+              </p>
+              <h1 className="text-2xl sm:text-3xl font-semibold text-venn-ink">
+                You&apos;re in the Venn talent pool.
+              </h1>
+              <p className="text-sm text-venn-muted leading-relaxed">
+                When a startup or agency requests your track and pay band, we&apos;ll send a formal
+                invite to your email alongside a quick WhatsApp Business heads-up to schedule your
+                10-minute live work review—no CVs required.
+              </p>
+            </div>
+
+            {generatedGroupId && (
+              <div className="mt-6 p-5 rounded-xl bg-venn-canvas border border-venn-border text-left space-y-3">
+                <div className="flex items-center gap-2 text-venn-ink font-semibold text-sm">
+                  <Users className="w-4 h-4 text-venn-cobalt" />
+                  <span>Invite your project teammates</span>
+                </div>
+                <p className="text-xs text-venn-muted leading-relaxed">
+                  Share this link with teammates who built this project with you. They won&apos;t
+                  need to re-enter the project title or links.
+                </p>
+                <div className="flex items-center gap-2 bg-venn-surface p-2.5 rounded-lg border border-venn-border">
+                  <span className="font-mono text-[11px] text-venn-muted truncate flex-1">
+                    {window.location.origin}/apply?groupId={generatedGroupId}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={copyInviteLink}
+                    className="inline-flex items-center gap-1.5 bg-venn-cobalt hover:opacity-90 text-white px-3 py-1.5 rounded-md text-xs font-semibold shrink-0 transition cursor-pointer"
+                  >
+                    {copiedInvite ? (
+                      <Check className="w-3.5 h-3.5" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5" />
+                    )}
+                    {copiedInvite ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="inline-flex items-center justify-center gap-2 bg-venn-ink text-venn-canvas text-xs font-semibold px-6 py-3 rounded-xl hover:opacity-90 transition cursor-pointer"
+            >
+              Return to Venn
+            </button>
+          </motion.div>
+        </main>
       </div>
     );
   }
 
-  // REVIEW SCREEN WITH INLINE EDITING
+  // 2. FULL-WIDTH RECTANGLE FINAL CHECK + VERTICAL-ONLY SMOOTH EXPAND + BOTTOM BAR
   if (isReviewing) {
-    return (
-      <div className="min-h-screen bg-[#F4F4F0] flex flex-col items-center justify-center p-6 selection:bg-rose-200">
-        <div className="max-w-3xl w-full">
-          <div className="flex items-center mb-8 gap-4">
-            <button onClick={handleBack} className="p-2 rounded-full hover:bg-slate-200 transition cursor-pointer text-slate-600">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="w-6 h-6"><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" /></svg>
-            </button>
-            <h2 className="text-3xl font-bold font-['Sora',_sans-serif] text-slate-900">Review Profile</h2>
-          </div>
-          
-          {submitState === 'error' && (
-            <div className="mb-6 p-4 bg-red-100 text-red-700 rounded-lg text-sm font-medium border border-red-200">
-              {errorMessage}
-            </div>
-          )}
+    const errorCount = questions.filter((q) => Boolean(validateQuestion(q, formData))).length;
 
-          <div className="bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-200">
-            <div className="divide-y divide-slate-100">
-              {questions.map((q) => (
-                <div 
-                  key={q.id} 
-                  className="flex flex-col md:flex-row md:items-center p-5 group transition-colors hover:bg-slate-50"
+    return (
+      <div className="min-h-screen bg-venn-canvas text-venn-ink flex flex-col selection:bg-venn-cobalt selection:text-white">
+        <ApplyHeader teamGroupId={teamGroupId} />
+
+        <main className="flex-1 flex items-center py-8 sm:py-10 px-4 sm:px-6 lg:px-8">
+          <motion.div
+            initial={{ opacity: 0, y: 16, filter: 'blur(4px)' }}
+            animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+            transition={{ duration: 0.28, ease: EASE_LUCID }}
+            className="max-w-7xl w-full mx-auto space-y-6"
+          >
+            {/* Header Row */}
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  className="p-2.5 rounded-xl border border-venn-border bg-venn-surface hover:border-venn-cobalt text-venn-ink transition cursor-pointer"
+                  aria-label="Go back"
                 >
-                  <div className="w-full md:w-1/3 text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 md:mb-0 group-hover:text-rose-900 transition-colors">
-                    {q.question}
-                  </div>
-                  
-                  <div className="w-full md:w-2/3 font-medium text-slate-900 text-lg">
-                    {editingField === q.id ? (
-                      // Inline Editing State
-                      q.type === 'skills' ? (
-                        <div className="space-y-4 py-2">
-                          <SkillPicker
-                            picked={formData.skillsPicked}
-                            other={formData.skillsOther}
-                            onChange={updateSkills}
-                            onEnter={() => setEditingField(null)}
-                          />
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <div>
+                  <p className="font-label text-[10px] font-semibold uppercase tracking-[0.16em] text-venn-cobalt">
+                    Final Check
+                  </p>
+                  <h1 className="text-xl sm:text-2xl font-semibold text-venn-ink">
+                    Review your builder profile
+                  </h1>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                {errorCount > 0 && (
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/25 text-red-600 dark:text-red-400">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    {errorCount} {errorCount === 1 ? 'field needs' : 'fields need'} fixing — hover to inspect
+                  </span>
+                )}
+                <p className="hidden sm:block text-xs text-venn-muted">
+                  Click any box to edit inline.
+                </p>
+              </div>
+            </div>
+
+            {/* FULL-WIDTH RECTANGLE PROFILE CARD (Locked Column Slots, Vertical-Only Expand) */}
+            <div className="rounded-2xl border border-venn-border bg-venn-surface p-5 sm:p-6 shadow-[0_16px_44px_-24px_rgba(15,17,21,0.12)]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 items-start">
+                {questions.map((q, idx) => {
+                  const displayVal =
+                    q.id === 'track' ? trackLabelOf(formData[q.id]) : formData[q.id];
+                  const isSkills = q.type === 'skills';
+                  const isLastRegular = idx === questions.length - 2;
+                  const isEditing = editingField === q.id;
+                  const cellErr = validateQuestion(q, formData);
+                  const showErr = Boolean(cellErr && !isEditing);
+                  const tooltipBelow = idx < 4;
+                  const alignRight = idx % 4 === 3;
+
+                  // Fixed column spans — never shift horizontally when clicked
+                  const fixedSpanClass = isSkills
+                    ? 'sm:col-span-2 lg:col-span-3'
+                    : isLastRegular
+                      ? 'sm:col-span-2 lg:col-span-1'
+                      : '';
+
+                  return (
+                    <div
+                      key={q.id}
+                      role={!isEditing ? 'button' : undefined}
+                      tabIndex={!isEditing ? 0 : undefined}
+                      aria-label={!isEditing ? `Edit ${q.label}` : undefined}
+                      onClick={() => {
+                        if (!isEditing) setEditingField(q.id);
+                      }}
+                      onKeyDown={(e) => {
+                        if (!isEditing && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          setEditingField(q.id);
+                        }
+                      }}
+                      className={`group/cell relative rounded-xl border p-4 sm:p-5 lg:min-h-23 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-venn-cobalt ${fixedSpanClass} ${
+                        isEditing
+                          ? 'border-venn-cobalt bg-venn-canvas shadow-[0_12px_32px_-16px_rgba(0,71,255,0.22)]'
+                          : 'cursor-pointer'
+                      } ${
+                        showErr
+                          ? 'border-red-500/45 bg-red-500/5 hover:border-red-500/80'
+                          : !isEditing
+                            ? 'border-venn-border/80 bg-venn-canvas/40 hover:border-venn-cobalt/50 hover:bg-venn-canvas/85'
+                            : ''
+                      }`}
+                    >
+                      {/* Theme-Native, Airy Hover Pop-up for Error Boxes */}
+                      {showErr && (
+                        <div
+                          role="tooltip"
+                         className={`pointer-events-none absolute z-30 w-72 sm:w-80 max-w-[calc(100vw-3rem)] rounded-2xl border border-red-500/25 bg-venn-surface p-4 shadow-2xl opacity-0 scale-[0.98] transition-all duration-200 ease-out group-hover/cell:opacity-100 group-hover/cell:scale-100 left-0 sm:left-auto ${
+  alignRight ? 'lg:right-0' : 'lg:left-0'
+} ${
+  tooltipBelow
+    ? 'top-full mt-2.5 -translate-y-1 group-hover/cell:translate-y-0'
+    : 'bottom-full mb-2.5 translate-y-1 group-hover/cell:translate-y-0'
+}`}
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <span className="w-6 h-6 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center shrink-0 mt-0.5">
+                              <AlertCircle className="w-3.5 h-3.5" />
+                            </span>
+                            <div className="space-y-1 min-w-0">
+                              <p className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-red-500">
+                                Needs Fixing
+                              </p>
+                              <p className="text-xs text-venn-ink leading-relaxed wrap-break-word">
+                                {cellErr}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Card Label Row */}
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-muted truncate">
+                          {q.label}
+                        </span>
+
+                        {showErr ? (
+                          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-red-500 shrink-0 whitespace-nowrap">
+                            <AlertCircle className="w-3 h-3 shrink-0" />
+                            Needs fix
+                          </span>
+                        ) : isEditing ? (
                           <button
                             type="button"
-                            onClick={() => setEditingField(null)}
-                            className="bg-rose-900 text-white px-6 py-2 rounded-full font-bold text-sm hover:bg-rose-950 transition-colors cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingField(null);
+                            }}
+                            className="font-mono text-[10px] font-semibold text-venn-cobalt hover:underline shrink-0 cursor-pointer"
                           >
                             Done
                           </button>
-                        </div>
-                      ) : q.type === 'radio' ? (
-                        <div className="flex gap-3">
-                          {q.options.map(opt => (
-                            <button
-                              key={opt}
-                              onClick={() => {
-                                setFormData({ ...formData, [q.id]: opt });
-                                setEditingField(null); // Lock it in instantly
-                              }}
-                              className={`px-4 py-1.5 rounded text-sm font-bold transition-colors ${
-                                formData[q.id] === opt ? 'bg-rose-900 text-white' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'
-                              }`}
-                            >
-                              {opt}
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <input
-                          type={q.type}
-                          autoFocus
-                          value={formData[q.id] || ''}
-                          onChange={(e) => setFormData({ ...formData, [q.id]: e.target.value })}
-                          onBlur={() => setEditingField(null)} // Click outside to save
-                          onKeyDown={(e) => e.key === 'Enter' && setEditingField(null)} // Hit enter to save
-                          className="w-full bg-transparent border-b-2 border-rose-900 focus:outline-none py-1 text-slate-900 font-['Alan_Sans',_sans-serif]"
-                        />
-                      )
-                    ) : (
-                      // Display State
-                      <div 
-                        onClick={() => setEditingField(q.id)}
-                        className="cursor-pointer hover:bg-slate-100 p-1 -ml-1 rounded transition-colors inline-block min-w-[50%]"
-                        title="Click to edit"
-                      >
-                        {formData[q.id] || <span className="text-slate-300 italic">Empty - tap to add</span>}
+                        ) : (
+                          <span className="font-mono text-[10px] text-venn-cobalt opacity-0 group-hover/cell:opacity-100 transition-opacity shrink-0">
+                            Edit
+                          </span>
+                        )}
                       </div>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
 
-          <button 
-            onClick={submitProfile}
-            disabled={submitState === 'loading'}
-            className="w-full mt-8 bg-rose-900 text-white py-4 rounded-xl font-bold text-lg hover:bg-rose-950 transition-colors shadow-lg shadow-rose-900/20 disabled:opacity-70 disabled:cursor-not-allowed"
-          >
-            {submitState === 'loading' ? 'Verifying & Saving...' : 'Confirm & Submit Profile'}
-          </button>
-        </div>
+                      {/* Smooth Vertical-Only Height Expansion */}
+                      <SmoothVerticalExpand>
+                        {isEditing ? (
+                          <div onClick={(e) => e.stopPropagation()}>
+                            {q.type === 'skills' ? (
+                              <div className="space-y-4 pt-1">
+                                <SkillPicker
+                                  isDesign={isDesignTrack}
+                                  picked={formData.skillsPicked}
+                                  other={formData.skillsOther}
+                                  onChange={updateSkills}
+                                  onEnter={() => setEditingField(null)}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditingField(null);
+                                  }}
+                                  className="bg-venn-cobalt hover:opacity-90 text-white px-4 py-2 rounded-lg text-xs font-semibold transition cursor-pointer"
+                                >
+                                  Done Editing Skills
+                                </button>
+                              </div>
+                            ) : q.type === 'cards' ? (
+                              <div className="flex flex-col gap-1.5 pt-1">
+                                {q.options.map((opt) => (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      updateField(q.id, opt.value);
+                                      setEditingField(null);
+                                    }}
+                                    className={`w-full text-left px-3 py-2 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+                                      formData[q.id] === opt.value
+                                        ? 'border-venn-cobalt bg-venn-cobalt-tint text-venn-cobalt'
+                                        : 'border-venn-border bg-venn-surface text-venn-muted hover:border-venn-ink/40 hover:text-venn-ink'
+                                    }`}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
+                            ) : (
+                              <input
+                                type={q.type === 'city' ? 'text' : q.type}
+                                autoFocus
+                                value={formData[q.id] || ''}
+                                onChange={(e) => updateField(q.id, e.target.value)}
+                                onBlur={() => setEditingField(null)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter' || e.key === 'Escape') {
+                                    setEditingField(null);
+                                  }
+                                }}
+                                className="w-full text-sm bg-transparent border-b-2 border-venn-cobalt focus:outline-none py-1 text-venn-ink"
+                              />
+                            )}
+                          </div>
+                        ) : (
+                          <p
+                            className={`text-[13px] sm:text-sm font-medium transition-colors group-hover/cell:text-venn-cobalt wrap-anywhere ${
+  showErr ? 'text-red-500 group-hover/cell:text-red-500' : 'text-venn-ink'
+}`}
+                          >
+                            {displayVal ? (
+                              displayVal
+                            ) : (
+                              <span className="text-venn-muted/60 italic font-normal">
+                                {q.optional ? 'Skipped — click to add' : 'Empty — click to edit'}
+                              </span>
+                            )}
+                          </p>
+                        )}
+                      </SmoothVerticalExpand>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* FULL-WIDTH BOTTOM CONFIRMATION & ACTION BAR */}
+            <div className="rounded-2xl border border-venn-border bg-venn-surface p-4 sm:p-5 shadow-[0_16px_44px_-24px_rgba(15,17,21,0.12)] space-y-3.5">
+              {submitState === 'error' && (
+                <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                {/* Checkmark 1 */}
+                <label className="lg:col-span-4 flex items-start gap-3 p-4 rounded-xl bg-venn-canvas/60 border border-venn-border hover:border-venn-ink/30 transition cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.honestyConfirmed}
+                    onChange={(e) => {
+                      setSubmitState('idle');
+                      setFormData((prev) => ({ ...prev, honestyConfirmed: e.target.checked }));
+                    }}
+                    className="mt-0.5 h-4 w-4 accent-[#0047FF] shrink-0"
+                  />
+                  <div className="text-xs leading-relaxed">
+                    <span className="font-semibold text-venn-ink inline-flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5 text-venn-cobalt" />
+                      Ownership &amp; Live Review *
+                    </span>
+                    <p className="text-venn-muted mt-0.5">
+                      My linked work is genuinely mine and ready for a 10-min live review.
+                    </p>
+                  </div>
+                </label>
+
+                {/* Checkmark 2 */}
+                <label className="lg:col-span-4 flex items-start gap-3 p-4 rounded-xl bg-venn-canvas/60 border border-venn-border hover:border-venn-ink/30 transition cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.shareConsent === 'Yes'}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        shareConsent: e.target.checked ? 'Yes' : 'No',
+                      }))
+                    }
+                    className="mt-0.5 h-4 w-4 accent-[#0047FF] shrink-0"
+                  />
+                  <div className="text-xs leading-relaxed">
+                    <span className="font-semibold text-venn-ink">
+                      Share profile with hiring teams
+                    </span>
+                    <p className="text-venn-muted mt-0.5">
+                      Include my clip, skills, and project links in matching Decision Packs.
+                    </p>
+                  </div>
+                </label>
+
+                {/* Submit Button */}
+                <div className="lg:col-span-4 flex items-center">
+                  <button
+                    type="button"
+                    onClick={submitProfile}
+                    disabled={submitState === 'loading'}
+                    className="w-full h-full min-h-14 inline-flex items-center justify-center gap-2 bg-venn-cobalt hover:opacity-90 active:scale-[0.985] disabled:opacity-60 text-white py-4 px-6 rounded-xl font-semibold text-sm transition cursor-pointer shadow-[0_12px_30px_-10px_rgba(0,71,255,0.45)]"
+                  >
+                    {submitState === 'loading' ? 'Saving Profile...' : 'Confirm & Join Talent Pool'}
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        </main>
       </div>
     );
   }
 
-  // QUESTION FLOW SCREEN
+  // 3. VERTICAL SCROLL-FADE QUESTION FLOW
   return (
-    <div className="min-h-screen bg-[#F4F4F0] flex flex-col p-6 selection:bg-rose-200 relative">
-      <div className="w-full max-w-3xl mx-auto flex items-center gap-4 pt-8 mb-16">
-        {currentStep > 0 && (
-          <button onClick={handleBack} className="p-2 -ml-2 rounded-full hover:bg-slate-200 transition cursor-pointer text-slate-600 hover:text-rose-900">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2.5} stroke="currentColor" className="w-6 h-6"><path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" /></svg>
-          </button>
-        )}
-        <div className="h-1 bg-slate-200 flex-grow rounded-full overflow-hidden">
-          <div 
-            className="h-full bg-rose-900 transition-all duration-500 ease-out"
-            style={{ width: `${((currentStep + 1) / questions.length) * 100}%` }}
-          ></div>
-        </div>
-        <span className="text-xs font-bold text-slate-400">{currentStep + 1} / {questions.length}</span>
-      </div>
+    <div className="min-h-screen bg-venn-canvas text-venn-ink flex flex-col selection:bg-venn-cobalt selection:text-white">
+      <ApplyHeader teamGroupId={teamGroupId} />
 
-      <div className="flex-grow flex items-center justify-center">
-        <div className="max-w-3xl w-full">
-          <div className="animate-[fadeIn_0.4s_ease-out_forwards]">
-            <h2 className="text-3xl md:text-5xl font-bold font-['Sora',_sans-serif] text-slate-900 mb-2 leading-tight">
-              {currentQ.question}
-            </h2>
-            
-            {currentQ.subtitle && (
-              <p className="text-slate-500 text-sm md:text-base font-['Alan_Sans',_sans-serif] mb-8 max-w-2xl">
-                {currentQ.subtitle}
-              </p>
-            )}
-            
-            <div className={`mt-8 ${currentQ.subtitle ? '' : 'mt-12'}`}>
-              {currentQ.type === 'radio' ? (
-                <div className="flex gap-4">
-                  {currentQ.options.map(opt => (
-                    <button
-                      key={opt}
-                      onClick={() => {
-                        setFormData({ ...formData, [currentQ.id]: opt });
-                        setTimeout(() => {
-                          if (currentStep < questions.length - 1) {
-                            setCurrentStep(prev => prev + 1);
-                          } else {
-                            setIsReviewing(true);
-                          }
-                        }, 200); 
-                      }}
-                      className={`px-8 py-4 rounded-xl border-2 font-bold text-lg transition-all cursor-pointer ${
-                        formData[currentQ.id] === opt 
-                          ? 'border-rose-900 bg-rose-50 text-rose-900 shadow-sm' 
-                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
-                      }`}
-                    >
-                      {opt}
-                    </button>
-                  ))}
-                </div>
-              ) : currentQ.type === 'skills' ? (
-                <SkillPicker picked={formData.skillsPicked} other={formData.skillsOther} onChange={updateSkills} onEnter={handleNext} />
-              ) : (
-                <input 
-                  type={currentQ.type}
-                  autoFocus
-                  placeholder={currentQ.placeholder}
-                  value={formData[currentQ.id] || ''}
-                  onChange={(e) => setFormData({ ...formData, [currentQ.id]: e.target.value })}
-                  onKeyDown={handleKeyDown}
-                  className="w-full text-2xl md:text-4xl bg-transparent border-b-2 border-slate-300 py-4 focus:outline-none focus:border-rose-900 transition-colors font-['Alan_Sans',_sans-serif] text-slate-900 placeholder-slate-300"
-                />
-              )}
-            </div>
-
-            {currentQ.type !== 'radio' && (
-              <div className="mt-12 flex items-center gap-4">
-                <button 
-                  onClick={handleNext}
-                  disabled={!isAnswered(currentQ)}
-                  className="bg-rose-900 text-white px-8 py-3.5 rounded-full font-bold text-sm hover:bg-rose-950 transition-all cursor-pointer disabled:opacity-30 shadow-lg shadow-rose-900/20 disabled:shadow-none"
-                >
-                  {currentStep === questions.length - 1 ? 'Review' : 'OK'}
-                </button>
-                <span className="text-xs text-slate-400 font-bold">press Enter ↵</span>
-              </div>
-            )}
+      {/* Progress Rail */}
+      <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-8">
+        {teamGroupId && (
+          <div className="mb-5 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-venn-cobalt-tint text-venn-cobalt text-xs font-medium">
+            <Users className="w-3.5 h-3.5" />
+            Joining your teammate&apos;s project — shared links are pre-linked automatically.
           </div>
+        )}
+
+        <div className="flex items-center gap-4">
+          {safeStep > 0 && (
+            <button
+              type="button"
+              onClick={handleBack}
+              aria-label="Previous question"
+              className="p-2 -ml-2 rounded-xl text-venn-muted hover:text-venn-ink hover:bg-venn-surface transition cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </button>
+          )}
+          <div className="h-1 bg-venn-border flex-1 rounded-full overflow-hidden">
+            <motion.div
+              className="h-full bg-venn-cobalt rounded-full"
+              initial={false}
+              animate={{ width: `${((safeStep + 1) / questions.length) * 100}%` }}
+              transition={{ duration: 0.36, ease: EASE_LUCID }}
+            />
+          </div>
+          <span className="font-mono text-[11px] tabular-nums text-venn-muted">
+            {String(safeStep + 1).padStart(2, '0')} / {String(questions.length).padStart(2, '0')}
+          </span>
         </div>
       </div>
+
+      {/* Active Question Stage */}
+      <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-10 overflow-hidden">
+        <div className="max-w-3xl w-full">
+          <AnimatePresence mode="wait" custom={direction} initial={false}>
+            <motion.div
+              key={currentQ.id}
+              custom={direction}
+              variants={SCROLL_STEP_VARIANTS}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{ duration: 0.28, ease: EASE_LUCID }}
+            >
+              <p className="font-label text-[11px] font-semibold uppercase tracking-[0.16em] text-venn-cobalt mb-3">
+                {currentQ.label}
+              </p>
+
+              <h1 className="text-2xl sm:text-4xl font-semibold text-venn-ink leading-tight">
+                {currentQ.question}
+              </h1>
+
+              {currentQ.subtitle && (
+                <p className="mt-3 text-sm sm:text-base text-venn-muted max-w-2xl leading-relaxed">
+                  {currentQ.subtitle}
+                </p>
+              )}
+
+              <div className="mt-8">
+                {currentQ.type === 'cards' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {currentQ.options.map((opt) => {
+                      const selected = formData[currentQ.id] === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => handleCardPick(currentQ.id, opt.value)}
+                          className={`text-left p-4 rounded-xl border transition active:scale-[0.985] cursor-pointer ${
+                            selected
+                              ? 'border-venn-cobalt bg-venn-cobalt-tint/70 shadow-[0_8px_24px_-12px_rgba(0,71,255,0.3)]'
+                              : 'border-venn-border bg-venn-surface hover:border-venn-ink/40'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`font-display font-semibold text-sm ${
+                                selected ? 'text-venn-cobalt' : 'text-venn-ink'
+                              }`}
+                            >
+                              {opt.label}
+                            </span>
+                            {selected && <Check className="w-4 h-4 text-venn-cobalt shrink-0" />}
+                          </div>
+                          {opt.hint && (
+                            <p className="mt-1 text-xs text-venn-muted leading-snug">{opt.hint}</p>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : currentQ.type === 'city' ? (
+                  <div className="space-y-5">
+                    <input
+                      type="text"
+                      autoFocus
+                      placeholder={currentQ.placeholder}
+                      value={formData.city}
+                      onChange={(e) => updateField('city', e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      className="w-full text-2xl sm:text-3xl bg-transparent border-b-2 border-venn-border py-3 focus:outline-none focus:border-venn-cobalt transition-colors text-venn-ink placeholder:text-venn-muted/45"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      {QUICK_CITIES.map((city) => (
+                        <button
+                          key={city}
+                          type="button"
+                          onClick={() => handleCardPick('city', city)}
+                          className={`px-3.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+                            formData.city === city
+                              ? 'border-venn-cobalt bg-venn-cobalt-tint text-venn-cobalt'
+                              : 'border-venn-border bg-venn-surface text-venn-muted hover:border-venn-ink/40 hover:text-venn-ink'
+                          }`}
+                        >
+                          {city}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : currentQ.type === 'skills' ? (
+                  <SkillPicker
+                    isDesign={isDesignTrack}
+                    picked={formData.skillsPicked}
+                    other={formData.skillsOther}
+                    onChange={updateSkills}
+                    onEnter={handleNext}
+                  />
+                ) : (
+                  <div className="relative">
+                    <input
+                      type={currentQ.type}
+                      autoFocus
+                      placeholder={currentQ.placeholder}
+                      value={formData[currentQ.id] || ''}
+                      onChange={(e) => updateField(currentQ.id, e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      className={`w-full pr-10 text-2xl sm:text-3xl bg-transparent border-b-2 py-3 focus:outline-none transition-colors text-venn-ink placeholder:text-venn-muted/45 ${
+                        fieldError
+                          ? 'border-red-500 focus:border-red-500'
+                          : 'border-venn-border focus:border-venn-cobalt'
+                      }`}
+                    />
+                    {currentValidBadge && (
+                      <span
+                        title="Looks valid"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center"
+                      >
+                        <Check className="w-3.5 h-3.5" />
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Inline Validation Hint */}
+                <AnimatePresence initial={false}>
+                  {fieldError && (
+                    <motion.p
+                      key={fieldError}
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.2 }}
+                      className="mt-3 text-xs font-medium text-red-500 flex items-center gap-1.5"
+                    >
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{fieldError}</span>
+                    </motion.p>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              {currentQ.type !== 'cards' && (
+                <div className="mt-9 flex flex-wrap items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    disabled={!isAnswered(currentQ)}
+                    className="inline-flex items-center gap-2 bg-venn-cobalt hover:opacity-90 active:scale-[0.985] disabled:opacity-35 text-white px-6 py-3 rounded-xl font-semibold text-sm transition cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {safeStep === questions.length - 1 ? 'Review Profile' : 'Continue'}
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+
+                  {currentQ.optional && !formData[currentQ.id] && (
+                    <button
+                      type="button"
+                      onClick={handleNext}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-venn-muted hover:text-venn-ink transition cursor-pointer"
+                    >
+                      <SkipForward className="w-3.5 h-3.5" /> Skip for now
+                    </button>
+                  )}
+
+                  <span className="font-mono text-[11px] text-venn-muted">
+                    press Enter ↵
+                  </span>
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </main>
     </div>
   );
 }
