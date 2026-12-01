@@ -48,92 +48,82 @@ app.use('/api/venn', vennRoutes);
 app.post('/api/apply', async (req, res) => {
   try {
     const {
+      matricNumber,
+      honestyConfirmed,
       name,
+      fullName,
       email,
       whatsappNumber,
-      city,
-      careerStage,
-      nyscStatus,
-      track,
-      salaryExpectation,
+      whatsapp,
+      projectTitle,
       roleInProject,
       isGroupProject,
-      projectTitle,
+      groupId,
       githubLink,
       driveLink,
       skills,
-      shareConsent,
-      honestyConfirmed,
-      teamGroupId,
-    } = req.body;
-
-    if (!name?.trim() || !email?.trim() || !whatsappNumber?.trim() || !track || !skills?.trim()) {
-      return res.status(400).json({ error: 'Please complete all required profile fields.' });
-    }
-
-    if (!honestyConfirmed) {
-      return res
-        .status(400)
-        .json({ error: 'Please confirm your work ownership declaration before submitting.' });
-    }
-
-    // Preserve team linking: reuse ?groupId= if joining a team, or generate one for new group projects
-    let finalGroupId = teamGroupId || null;
-    let generatedGroupId = null;
-    let inheritedProject = {};
-
-    if (teamGroupId) {
-      const [lead] = await db
-        .select()
-        .from(jikoStudents)
-        .where(eq(jikoStudents.teamGroupId, teamGroupId))
-        .limit(1);
-
-      if (lead) {
-        inheritedProject = {
-          projectTitle: lead.projectTitle,
-          githubLink: lead.githubLink,
-          driveLink: lead.driveLink,
-          isGroupProject: 'Yes',
-        };
-      }
-    } else if (isGroupProject === 'Yes') {
-      generatedGroupId = `venn-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-      finalGroupId = generatedGroupId;
-    }
-
-    await db.insert(jikoStudents).values({
-      matricNumber: null,
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      whatsappNumber: whatsappNumber.trim(),
-      city: city?.trim() || 'Nigeria',
-      careerStage: careerStage || 'Early-Career Builder',
-      nyscStatus: nyscStatus || 'Not Specified',
+      careerStage,
+      nyscStatus,
       track,
-      salaryExpectation: salaryExpectation || 'Open',
-      roleInProject: roleInProject?.trim() || track,
-      isGroupProject: inheritedProject.isGroupProject || isGroupProject || 'No',
-      projectTitle: inheritedProject.projectTitle || projectTitle?.trim() || 'Shipped Portfolio Work',
-      githubLink: inheritedProject.githubLink || githubLink?.trim() || '',
-      driveLink: inheritedProject.driveLink || driveLink?.trim() || '',
-      skills: skills.trim(),
-      shareConsent: shareConsent || 'Yes',
-      honestyConfirmed: true,
-      teamGroupId: finalGroupId,
+      city,
+      salaryExpectation,
+    } = req.body || {};
+
+    const cleanName = (name || fullName || '').trim();
+    const cleanEmail = (email || '').trim().toLowerCase();
+    const cleanWhatsapp = (whatsappNumber || whatsapp || '').trim();
+    const cleanRole = (roleInProject || '').trim();
+
+    if (!cleanName || !cleanEmail || !cleanWhatsapp || !cleanRole) {
+      return res.status(400).json({
+        error: 'Name, email, WhatsApp number, and project role are required.',
+      });
+    }
+
+    const isTeam = String(isGroupProject || 'No').toLowerCase() === 'yes';
+    const generatedGroupId = isTeam
+      ? (groupId && String(groupId).trim()) || `grp_${crypto.randomBytes(4).toString('hex')}`
+      : null;
+
+    const formattedSkills = Array.isArray(skills)
+      ? skills.join(', ')
+      : (skills || '').trim() || null;
+
+    await db.insert(students).values({
+      matricNumber: matricNumber ? String(matricNumber).trim() : null,
+      honestyConfirmed: Boolean(honestyConfirmed),
+      name: cleanName,
+      email: cleanEmail,
+      whatsappNumber: cleanWhatsapp,
+      projectTitle: projectTitle ? String(projectTitle).trim() : null,
+      roleInProject: cleanRole,
+      isGroupProject: isTeam ? 'Yes' : 'No',
+      groupId: generatedGroupId,
+      githubLink: githubLink ? String(githubLink).trim() : null,
+      driveLink: driveLink ? String(driveLink).trim() : null,
+      skills: formattedSkills,
+      careerStage: (careerStage || 'fresh_grad').trim(),
+      nyscStatus: (nyscStatus || 'not_applicable').trim(),
+      track: track ? String(track).trim() : null,
+      city: city ? String(city).trim() : null,
+      salaryExpectation: salaryExpectation ? String(salaryExpectation).trim() : null,
     });
 
-    console.log(`[NEW VENN TALENT] ${name.trim()} — ${track} (${city || 'NG'})`);
     return res.status(201).json({
       success: true,
       generatedGroupId,
     });
   } catch (err) {
-  console.error('Error saving Venn talent application:', err);
-  return res.status(500).json({
-    error: err.detail || err.message || 'Could not save your profile. Please try again.',
-  });
-}
+    console.error('Error saving Venn talent application:', err);
+    if (err?.code === '23505') {
+      return res.status(409).json({
+        error: 'This email is already registered in the Venn talent pool.',
+      });
+    }
+    return res.status(500).json({
+      error: err.detail || err.message || 'Could not save your profile. Please try again.',
+    });
+  }
 });
 
 app.get('/', (_req, res) => {
