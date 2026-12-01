@@ -1,6 +1,8 @@
 // backend/routes/venn.mjs
 import express from 'express';
 import { asc, eq, and } from 'drizzle-orm';
+import crypto from 'node:crypto';
+import multer from 'multer';
 import { db } from '../db/index.js';
 import {
   vennHiringRequests,
