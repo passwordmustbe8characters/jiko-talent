@@ -1,5 +1,5 @@
 import express from 'express';
-import vennRoutes from './routes/venn.mjs';
+import vennRoutes, { vennAdminRouter } from './routes/venn.mjs';
 import cors from 'cors';
 import 'dotenv/config';
 import crypto from 'crypto'; // Native Node module to generate unique Group IDs
@@ -43,6 +43,7 @@ app.use(
 
 app.use(express.json());
 app.use('/api/admin', adminRoutes);
+app.use('/api/admin/venn', vennAdminRouter);
 app.use('/api/venn', vennRoutes);
 
 app.post('/api/apply', async (req, res) => {
