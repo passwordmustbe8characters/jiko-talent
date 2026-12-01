@@ -18,7 +18,7 @@ import ShortlistModal from '../components/ShortlistModal';
 import DotFieldBackground from '../components/DotFieldBackground';
 import FinalistDeck from '../components/FinalistDeck';
 import FlipCard from '../components/FlipCard';
-import VennMark, { VennLogo } from '../components/VennMark';
+import { VennLogo } from '../components/VennMark';
 
 const REVEAL_EASE = [0.22, 1, 0.36, 1];
 
@@ -880,10 +880,9 @@ export default function Landing() {
       <footer className="border-t border-venn-border bg-venn-surface py-14 px-4 sm:px-6 lg:px-8">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
           <div className="space-y-2 max-w-md">
-            <div className="flex items-center gap-2.5">
-              <VennMark size={24} />
-              <VennLogo className="h-7 w-auto" variant="white" />
-            </div>
+<div className="flex items-center">
+            <VennLogo className="h-7 w-auto" />
+          </div>
             <p className="text-xs text-venn-muted leading-relaxed">
               Built by <span className="text-venn-ink font-medium">Okechukwu Delight Joseph</span>{' '}
               to replace CV noise with live proof. If nobody in your pack fits your brief, we vet

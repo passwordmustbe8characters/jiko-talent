@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useDragControls } from 'motion/react';
 import {
   X,
   CheckCircle2,
@@ -707,11 +707,19 @@ function ShortlistModalSheet({ initialTier, onClose }) {
   );
 }
 
-export default function ShortlistModal({
-  isOpen,
-  onClose,
-  initialTier = 'priority_120k',
-}) {
+export default function ShortlistModal({ isOpen, initialTier, onClose }) {
+  const dragControls = useDragControls();
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 639px)');
+    const onChange = (e) => setIsMobile(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -720,11 +728,41 @@ export default function ShortlistModal({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.28, ease: EASE_LUCID }}
+            transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}
             onClick={onClose}
-            className="fixed inset-0 bg-venn-ink/45 backdrop-blur-xs"
+            className="fixed inset-0 bg-black/55 backdrop-blur-xs"
           />
-          <ShortlistModalSheet initialTier={initialTier} onClose={onClose} />
+
+          <motion.div
+            initial={isMobile ? { y: '100%' } : { opacity: 0, y: 18, scale: 0.98 }}
+            animate={isMobile ? { y: 0 } : { opacity: 1, y: 0, scale: 1 }}
+            exit={isMobile ? { y: '100%' } : { opacity: 0, y: 14, scale: 0.98 }}
+            transition={{ duration: 0.38, ease: [0.32, 0.72, 0, 1] }}
+            drag={isMobile ? 'y' : false}
+            dragControls={dragControls}
+            dragListener={false}
+            dragConstraints={{ top: 0, bottom: 0 }}
+            dragElastic={{ top: 0.04, bottom: 0.6 }}
+            onDragEnd={(_, info) => {
+              if (info.offset.y > 110 || info.velocity.y > 500) {
+                onClose();
+              }
+            }}
+            className="relative z-10 flex flex-col w-full max-w-xl max-h-[92dvh] sm:max-h-[88vh] bg-venn-surface border border-venn-border border-b-0 sm:border-b rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden will-change-transform"
+          >
+            {/* Mobile Drag Pill — pull down to dismiss */}
+            <div
+              onPointerDown={(e) => isMobile && dragControls.start(e)}
+              className="sm:hidden flex h-7 shrink-0 items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+            >
+              <span className="h-1 w-9 rounded-full bg-zinc-300 dark:bg-zinc-700" />
+            </div>
+
+            {/* Scrollable Shortlist Form */}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6">
+              <ShortlistModalSheet initialTier={initialTier} onClose={onClose} />
+            </div>
+          </motion.div>
         </div>
       )}
     </AnimatePresence>

@@ -263,7 +263,7 @@ router.post('/verify/create', async (req, res) => {
       })
       .returning();
 
-    const baseUrl = process.env.FRONTEND_URL || 'http://localhost:5174';
+const baseUrl = process.env.FRONTEND_URL || 'https://usevenn.vercel.app';
     return res.status(201).json({
       token: created.token,
       verifyUrl: `${baseUrl}/verify/${created.token}`,
