@@ -443,4 +443,150 @@ vennAdminRouter.get('/overview', async (_req, res) => {
   }
 });
 
+function pickColumns(table, values) {
+  const row = {};
+  for (const [key, val] of Object.entries(values)) {
+    if (key in table && val !== undefined) {
+      row[key] = val;
+    }
+  }
+  return row;
+}
+
+// 4. Publish a live Decision Pack (/pack/:slug) with 1–5 shortlisted builders
+vennAdminRouter.post('/packs', async (req, res) => {
+  try {
+    const {
+      requestId,
+      companyName,
+      roleTitle,
+      track,
+      tier,
+      summaryNote,
+      slug: customSlug,
+      markDelivered,
+      candidates,
+    } = req.body || {};
+
+    const cleanCompany = String(companyName || '').trim();
+    const cleanRole = String(roleTitle || '').trim();
+    const cleanTrack = String(track || 'fullstack').trim();
+    const cleanNote = String(summaryNote || '').trim();
+
+    if (!cleanCompany || !cleanRole) {
+      return res.status(400).json({ error: 'Company name and role title are required.' });
+    }
+
+    if (!Array.isArray(candidates) || candidates.length === 0) {
+      return res.status(400).json({ error: 'Add at least one shortlisted builder to the pack.' });
+    }
+
+    const baseSlug = (customSlug || `${cleanCompany}-${cleanRole}`)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 42);
+
+    const slug = customSlug
+      ? baseSlug
+      : `${baseSlug}-${crypto.randomBytes(2).toString('hex')}`;
+
+    const packRow = pickColumns(vennDecisionPacks, {
+      slug,
+      requestId: requestId ? Number(requestId) : null,
+      companyName: cleanCompany,
+      roleTitle: cleanRole,
+      track: cleanTrack,
+      tier: tier || null,
+      summary: cleanNote,
+      curatorNote: cleanNote,
+      overview: cleanNote,
+      notes: cleanNote,
+      status: 'published',
+    });
+
+    const [createdPack] = await db
+      .insert(vennDecisionPacks)
+      .values(packRow)
+      .returning();
+
+    const skillsColType = vennPackCandidates.skills?.dataType;
+    const expectsArraySkills = skillsColType === 'json' || skillsColType === 'array';
+
+    const candidateRows = candidates.slice(0, 5).map((c, idx) => {
+      const skillsList = Array.isArray(c.skills)
+        ? c.skills
+        : String(c.skills || '')
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+
+      return pickColumns(vennPackCandidates, {
+        packId: createdPack.id,
+        studentId: c.studentId ? Number(c.studentId) : null,
+        rank: idx + 1,
+        position: idx + 1,
+        name: String(c.name || '').trim(),
+        candidateName: String(c.name || '').trim(),
+        headline: String(c.headline || '').trim(),
+        roleLabel: String(c.headline || '').trim(),
+        roleInProject: String(c.headline || '').trim(),
+        city: String(c.city || '').trim(),
+        nyscStatus: String(c.nyscStatus || '').trim(),
+        salaryExpectation: String(c.salaryExpectation || '').trim(),
+        institution: String(c.institution || '').trim(),
+        courseOfStudy: String(c.courseOfStudy || '').trim(),
+        fitScore: Number(c.fitScore) || 90,
+        jdFitScore: Number(c.fitScore) || 90,
+        craftScore: Number(c.craftScore) || 90,
+        workScore: Number(c.craftScore) || 90,
+        skills: expectsArraySkills ? skillsList : skillsList.join(', '),
+        projectTitle: String(c.projectTitle || '').trim(),
+        projectSummary: String(c.whyShortlisted || '').trim(),
+        whyShortlisted: String(c.whyShortlisted || '').trim(),
+        strengths: String(c.whyShortlisted || '').trim(),
+        watchout: String(c.watchout || '').trim(),
+        watchoutNote: String(c.watchout || '').trim(),
+        githubLink: String(c.githubLink || '').trim(),
+        primaryLink: String(c.githubLink || '').trim(),
+        driveLink: String(c.driveLink || '').trim(),
+        secondaryLink: String(c.driveLink || '').trim(),
+        clipUrl: String(c.clipUrl || '').trim(),
+        videoClipUrl: String(c.clipUrl || '').trim(),
+        loomUrl: String(c.clipUrl || '').trim(),
+        docVerified: Boolean(c.docVerified),
+        isVerified: Boolean(c.docVerified),
+        verifiedCredentialLabel: String(c.verifiedCredentialLabel || '').trim(),
+        credentialLabel: String(c.verifiedCredentialLabel || '').trim(),
+      });
+    });
+
+    await db.insert(vennPackCandidates).values(candidateRows);
+
+    if (requestId && markDelivered) {
+      await db
+        .update(vennHiringRequests)
+        .set({ status: 'delivered' })
+        .where(eq(vennHiringRequests.id, Number(requestId)));
+    }
+
+    const baseUrl = (process.env.FRONTEND_URL || 'https://usevenn.vercel.app').replace(/\/$/, '');
+
+    return res.status(201).json({
+      success: true,
+      pack: createdPack,
+      packUrl: `${baseUrl}/pack/${createdPack.slug}`,
+    });
+  } catch (err) {
+    const pgErr = err?.cause || err;
+    console.error('Error creating Decision Pack:', pgErr);
+    if (pgErr?.code === '23505') {
+      return res.status(409).json({ error: 'That pack slug already exists. Use a different slug.' });
+    }
+    return res.status(500).json({
+      error: pgErr.detail || pgErr.message || 'Could not publish Decision Pack.',
+    });
+  }
+});
+
 export default router;
