@@ -114,14 +114,15 @@ app.post('/api/apply', async (req, res) => {
       generatedGroupId,
     });
   } catch (err) {
-    console.error('Error saving Venn talent application:', err);
-    if (err?.code === '23505') {
+    const pgErr = err?.cause || err;
+    console.error('Error saving Venn talent application:', pgErr);
+    if (pgErr?.code === '23505') {
       return res.status(409).json({
         error: 'This email is already registered in the Venn talent pool.',
       });
     }
     return res.status(500).json({
-      error: err.detail || err.message || 'Could not save your profile. Please try again.',
+      error: pgErr.detail || pgErr.message || 'Could not save your profile. Please try again.',
     });
   }
 });
