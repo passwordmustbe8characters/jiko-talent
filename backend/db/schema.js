@@ -1,14 +1,4 @@
 // backend/db/schema.js
-import crypto from 'node:crypto';
-import multer from 'multer';
-import {
-  vennHiringRequests,
-  vennDecisionPacks,
-  vennPackCandidates,
-  vennPackConnections,
-  vennVerificationTokens,
-} from '../db/schema.js';
-
 import {
   pgTable,
   serial,
@@ -25,11 +15,6 @@ import {
 export const students = pgTable('jiko_students', {
   id: serial('id').primaryKey(),
   matricNumber: text('matric_number'), // Nullable for non-student / open early-career builders
-  city: text('city'),
-  careerStage: text('career_stage'),
-  nyscStatus: text('nysc_status'),
-  track: text('track'),
-  salaryExpectation: text('salary_expectation'),
   honestyConfirmed: boolean('honesty_confirmed').default(false).notNull(),
   name: varchar('name', { length: 255 }).notNull(),
   email: varchar('email', { length: 255 }).notNull().unique(),
@@ -42,7 +27,7 @@ export const students = pgTable('jiko_students', {
   driveLink: text('drive_link'),
   skills: text('skills'),
 
-  // --- NEW VENN EARLY-CAREER & EMPLOYER FILTER COLUMNS ---
+  // --- VENN EARLY-CAREER & EMPLOYER FILTER COLUMNS ---
   careerStage: varchar('career_stage', { length: 40 }).default('fresh_grad').notNull(),
   // 'final_year' | 'awaiting_nysc' | 'serving_nysc' | 'fresh_grad' | 'self_taught'
   nyscStatus: varchar('nysc_status', { length: 40 }).default('not_applicable').notNull(),
@@ -51,7 +36,7 @@ export const students = pgTable('jiko_students', {
   city: varchar('city', { length: 100 }), // e.g. 'Lagos', 'Enugu', 'Abuja'
   salaryExpectation: varchar('salary_expectation', { length: 80 }), // e.g. '₦200k–₦250k/mo'
 
-  // --- NEW ZERO-STORAGE VERIFICATION FLAGS (Never stores raw IDs) ---
+  // --- ZERO-STORAGE VERIFICATION FLAGS (Never stores raw IDs) ---
   academicVerified: boolean('academic_verified').default(false).notNull(), // .edu.ng OTP
   docVerified: boolean('doc_verified').default(false).notNull(), // Top-5 RAM check
   verifiedCredentialLabel: varchar('verified_credential_label', { length: 120 }), // e.g. 'NYSC 2026 Batch C'
@@ -60,7 +45,7 @@ export const students = pgTable('jiko_students', {
   createdAt: timestamp('created_at').defaultNow(),
 });
 
-// 2. NEW: Shortlist Intake Form submissions from founders (No login required)
+// 2. Shortlist Intake Form submissions from founders (No login required)
 export const vennHiringRequests = pgTable('venn_hiring_requests', {
   id: serial('id').primaryKey(),
   companyName: varchar('company_name', { length: 255 }).notNull(),
@@ -80,7 +65,7 @@ export const vennHiringRequests = pgTable('venn_hiring_requests', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-// 3. NEW: Shareable Decision Packs (/pack/:slug)
+// 3. Shareable Decision Packs (/pack/:slug)
 export const vennDecisionPacks = pgTable('venn_decision_packs', {
   id: serial('id').primaryKey(),
   slug: varchar('slug', { length: 120 }).notNull().unique(), // e.g. 'demo' or 'sigma-design-7x4k'
@@ -95,7 +80,7 @@ export const vennDecisionPacks = pgTable('venn_decision_packs', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-// 4. NEW: Ranked finalists inside each Decision Pack
+// 4. Ranked finalists inside each Decision Pack
 export const vennPackCandidates = pgTable(
   'venn_pack_candidates',
   {
@@ -114,7 +99,7 @@ export const vennPackCandidates = pgTable(
     salaryFit: varchar('salary_fit', { length: 80 }).notNull(),
     avatarUrl: text('avatar_url'),
     verifiedBadge: varchar('verified_badge', { length: 120 }),
-    clipUrl: text('clip_url').notNull(), // Cloudflare R2 MP4 URL
+    clipUrl: text('clip_url').notNull(),
     clipDurationSec: integer('clip_duration_sec').default(85).notNull(),
     clipPrompt: text('clip_prompt').notNull(),
     verifiedLinks: jsonb('verified_links').default([]).notNull(),
@@ -127,7 +112,7 @@ export const vennPackCandidates = pgTable(
   (table) => [index('venn_pack_candidates_pack_id_idx').on(table.packId)]
 );
 
-// 5. NEW: Tracks when a founder clicks "Connect & Hire" or "Ask a quick follow-up"
+// 5. Tracks when a founder clicks "Connect & Hire" or "Ask a quick follow-up"
 export const vennPackConnections = pgTable('venn_pack_connections', {
   id: serial('id').primaryKey(),
   packId: integer('pack_id')
@@ -141,7 +126,7 @@ export const vennPackConnections = pgTable('venn_pack_connections', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-// 6. NEW: Single-use expiring tokens for the Top-5 zero-storage check
+// 6. Single-use expiring tokens for the Top-5 zero-storage check
 export const vennVerificationTokens = pgTable('venn_verification_tokens', {
   id: serial('id').primaryKey(),
   token: text('token').notNull().unique(),
