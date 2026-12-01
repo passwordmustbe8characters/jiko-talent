@@ -35,6 +35,8 @@ export const students = pgTable('jiko_students', {
   track: varchar('track', { length: 60 }), // 'frontend' | 'backend' | 'fullstack' | 'ui_ux' | 'brand_design'
   city: varchar('city', { length: 100 }), // e.g. 'Lagos', 'Enugu', 'Abuja'
   salaryExpectation: varchar('salary_expectation', { length: 80 }), // e.g. '₦200k–₦250k/mo'
+  institution: varchar('institution', { length: 160 }),
+courseOfStudy: varchar('course_of_study', { length: 140 }),
 
   // --- ZERO-STORAGE VERIFICATION FLAGS (Never stores raw IDs) ---
   academicVerified: boolean('academic_verified').default(false).notNull(), // .edu.ng OTP
