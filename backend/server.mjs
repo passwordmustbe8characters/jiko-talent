@@ -40,14 +40,7 @@ app.use(
   })
 );
 
-app.use(cors({
-  origin: [
-    /^http:\/\/localhost:\d+$/,
-    /^http:\/\/127\.0\.0\.1:\d+$/,
-    'https://jiko-talent.vercel.app',
-    process.env.FRONTEND_URL,
-  ].filter(Boolean),
-}));
+
 app.use(express.json());
 app.use('/api/admin', adminRoutes);
 app.use('/api/venn', vennRoutes);
