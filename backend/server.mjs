@@ -118,10 +118,14 @@ app.post('/api/apply', async (req, res) => {
 }
 });
 
-app.listen(PORT, (err) => {
-  if (err) {
-    console.error(`❌ Could not start server on port ${PORT}:`, err.message);
-    process.exit(1);
-  }
-  console.log(`🚀 Venn Backend running on http://localhost:${PORT}`);
+app.get('/', (_req, res) => {
+  res.json({ status: 'ok', service: 'venn-api' });
 });
+
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`🚀 Venn Backend running on http://localhost:${PORT}`);
+  });
+}
+
+export default app;
