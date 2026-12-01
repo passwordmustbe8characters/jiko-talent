@@ -17,7 +17,7 @@ import ThemeSwitch from '../components/ThemeSwitch';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 const EASE_LUCID = [0.22, 1, 0.36, 1];
-const MAX_BYTES = 8 * 1024 * 1024;
+const MAX_BYTES = 4 * 1024 * 1024;
 
 function VerifyContent({ token }) {
   const [meta, setMeta] = useState(null);
@@ -264,7 +264,7 @@ function VerifyContent({ token }) {
                   </button>
                 </div>
                 <p className="text-center font-mono text-[10px] text-venn-muted">
-                  Maximum file size: 8 MB
+                  Maximum file size: 4 MB
                 </p>
               </div>
             )}

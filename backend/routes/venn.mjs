@@ -213,7 +213,7 @@ const ALLOWED_DOC_TYPES = new Set([
 
 const memoryUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024 }, // 8 MB max
+  limits: { fileSize: 4 * 1024 * 1024 }, // 4 MB max
   fileFilter(_req, file, cb) {
     if (!ALLOWED_DOC_TYPES.has(file.mimetype)) {
       return cb(new Error('Only JPG, PNG, WEBP, or PDF files are accepted.'));
