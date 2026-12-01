@@ -105,7 +105,7 @@ const CAREER_STAGES = [
 const NYSC_OPTIONS = [
   { value: 'Completed', label: 'NYSC Completed' },
   { value: 'Currently Serving', label: 'Currently Serving (Seeking PPA)' },
-  { value: 'Awaiting Mobilization', label: 'Awaiting Mobilization' },
+  { value: 'Awaiting Call-Up', label: 'Awaiting Call-Up' },
   { value: 'Student / Not Applicable', label: 'Still in School / Exempted' },
 ];
 
