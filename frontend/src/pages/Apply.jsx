@@ -117,6 +117,29 @@ const PAY_BANDS = [
   { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance' },
 ];
 
+const NIGERIAN_UNIVERSITIES = [
+  'University of Nigeria, Nsukka (UNN)',
+  'University of Lagos (UNILAG)',
+  'Obafemi Awolowo University (OAU)',
+  'University of Ibadan (UI)',
+  'Federal University of Technology, Akure (FUTA)',
+  'Federal University of Technology, Owerri (FUTO)',
+  'Covenant University',
+  'Babcock University',
+  'Ahmadu Bello University (ABU)',
+  'University of Ilorin (UNILORIN)',
+  'University of Benin (UNIBEN)',
+  'University of Port Harcourt (UNIPORT)',
+  'Nnamdi Azikiwe University (UNIZIK)',
+  'Lagos State University (LASU)',
+  'Landmark University',
+  'Pan-Atlantic University (PAU)',
+  'Federal University of Agriculture, Abeokuta (FUNAAB)',
+  'Rivers State University (RSU)',
+  'Enugu State University of Science and Technology (ESUT)',
+  'Abia State University (ABSU)',
+];
+
 const EMPTY_FORM = {
   name: '',
   email: '',
@@ -124,6 +147,8 @@ const EMPTY_FORM = {
   city: '',
   careerStage: '',
   nyscStatus: '',
+  institution: '',
+  courseOfStudy: '',
   track: '',
   salaryExpectation: '',
   roleInProject: '',
@@ -339,8 +364,8 @@ function ApplyHeader({ teamGroupId }) {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Link to="/" className="flex items-center select-none">
-  <VennLogo className="h-6 sm:h-7 w-auto" />
-</Link>
+            <VennLogo className="h-6 sm:h-7 w-auto" />
+          </Link>
           <span className="text-venn-border">/</span>
           <span className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-muted">
             {teamGroupId ? 'Teammate Invite' : 'Talent Pool'}
@@ -391,6 +416,12 @@ export default function Apply() {
   const [copiedInvite, setCopiedInvite] = useState(false);
 
   const isDesignTrack = isDesignTrackValue(formData.track);
+ const EDUCATION_STAGES = new Set([
+    'Final-Year Student',
+    'Fresh Graduate (0–1 yr)',
+    'Early-Career (1–2 yrs)',
+  ]);
+  const showEducationFields = EDUCATION_STAGES.has(formData.careerStage);
 
   const questions = [
     {
@@ -440,6 +471,33 @@ export default function Apply() {
       options: NYSC_OPTIONS,
       subtitle: 'Helps us match you to NYSC PPA roles as well as full-time junior hires.',
     },
+  ];
+
+ if (showEducationFields) {
+    questions.push(
+      {
+        id: 'institution',
+        label: 'Institution',
+        question: 'Which university or institution did you attend or graduate from? (Optional)',
+        type: 'institution',
+        optional: true,
+        placeholder: 'e.g. University of Nigeria, Nsukka (UNN)',
+        subtitle:
+          'Start typing to pick your school or enter any polytechnic/college. You can also skip this.',
+      },
+      {
+        id: 'courseOfStudy',
+        label: 'Course of Study',
+        question: 'What was your course of study? (Optional)',
+        type: 'text',
+        optional: true,
+        placeholder: 'e.g. Computer Science, Electrical Engineering',
+        subtitle: 'Helpful context for technical or domain-specific roles—skip if not applicable.',
+      }
+    );
+  }
+
+  questions.push(
     {
       id: 'track',
       label: 'Primary Track',
@@ -463,8 +521,8 @@ export default function Apply() {
       placeholder: isDesignTrack
         ? 'e.g. Lead Brand Designer, Product UI Designer'
         : 'e.g. Frontend Developer, Backend API Engineer',
-    },
-  ];
+    }
+  );
 
   if (!teamGroupId) {
     questions.push(
@@ -642,6 +700,8 @@ export default function Apply() {
     try {
       const payload = {
         ...formData,
+        institution: showEducationFields ? formData.institution : '',
+        courseOfStudy: showEducationFields ? formData.courseOfStudy : '',
         githubLink: normalizeUrl(formData.githubLink),
         driveLink: normalizeUrl(formData.driveLink),
         teamGroupId,
@@ -763,6 +823,8 @@ export default function Apply() {
   // 2. FULL-WIDTH RECTANGLE FINAL CHECK + VERTICAL-ONLY SMOOTH EXPAND + BOTTOM BAR
   if (isReviewing) {
     const errorCount = questions.filter((q) => Boolean(validateQuestion(q, formData))).length;
+    const regularCount = questions.length - 1;
+    const remainder = regularCount % 4;
 
     return (
       <div className="min-h-screen bg-venn-canvas text-venn-ink flex flex-col selection:bg-venn-cobalt selection:text-white">
@@ -825,10 +887,14 @@ export default function Apply() {
 
                   // Fixed column spans — never shift horizontally when clicked
                   const fixedSpanClass = isSkills
-                    ? 'sm:col-span-2 lg:col-span-3'
-                    : isLastRegular
-                      ? 'sm:col-span-2 lg:col-span-1'
-                      : '';
+                    ? remainder === 1
+                      ? 'sm:col-span-2 lg:col-span-3'
+                      : 'sm:col-span-2 lg:col-span-4'
+                    : isLastRegular && remainder === 3
+                      ? 'sm:col-span-2 lg:col-span-2'
+                      : isLastRegular
+                        ? 'sm:col-span-2 lg:col-span-1'
+                        : '';
 
                   return (
                     <div
@@ -861,13 +927,13 @@ export default function Apply() {
                       {showErr && (
                         <div
                           role="tooltip"
-                         className={`pointer-events-none absolute z-30 w-72 sm:w-80 max-w-[calc(100vw-3rem)] rounded-2xl border border-red-500/25 bg-venn-surface p-4 shadow-2xl opacity-0 scale-[0.98] transition-all duration-200 ease-out group-hover/cell:opacity-100 group-hover/cell:scale-100 left-0 sm:left-auto ${
-  alignRight ? 'lg:right-0' : 'lg:left-0'
-} ${
-  tooltipBelow
-    ? 'top-full mt-2.5 -translate-y-1 group-hover/cell:translate-y-0'
-    : 'bottom-full mb-2.5 translate-y-1 group-hover/cell:translate-y-0'
-}`}
+                          className={`pointer-events-none absolute z-30 w-72 sm:w-80 max-w-[calc(100vw-3rem)] rounded-2xl border border-red-500/25 bg-venn-surface p-4 shadow-2xl opacity-0 scale-[0.98] transition-all duration-200 ease-out group-hover/cell:opacity-100 group-hover/cell:scale-100 left-0 sm:left-auto ${
+                            alignRight ? 'lg:right-0' : 'lg:left-0'
+                          } ${
+                            tooltipBelow
+                              ? 'top-full mt-2.5 -translate-y-1 group-hover/cell:translate-y-0'
+                              : 'bottom-full mb-2.5 translate-y-1 group-hover/cell:translate-y-0'
+                          }`}
                         >
                           <div className="flex items-start gap-2.5">
                             <span className="w-6 h-6 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center shrink-0 mt-0.5">
@@ -960,26 +1026,38 @@ export default function Apply() {
                                 ))}
                               </div>
                             ) : (
-                              <input
-                                type={q.type === 'city' ? 'text' : q.type}
-                                autoFocus
-                                value={formData[q.id] || ''}
-                                onChange={(e) => updateField(q.id, e.target.value)}
-                                onBlur={() => setEditingField(null)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' || e.key === 'Escape') {
-                                    setEditingField(null);
+                              <>
+                                <input
+                                  type={
+                                    q.type === 'city' || q.type === 'institution' ? 'text' : q.type
                                   }
-                                }}
-                                className="w-full text-sm bg-transparent border-b-2 border-venn-cobalt focus:outline-none py-1 text-venn-ink"
-                              />
+                                  list={q.type === 'institution' ? 'ng-universities' : undefined}
+                                  autoFocus
+                                  value={formData[q.id] || ''}
+                                  onChange={(e) => updateField(q.id, e.target.value)}
+                                  onBlur={() => setEditingField(null)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === 'Escape') {
+                                      setEditingField(null);
+                                    }
+                                  }}
+                                  className="w-full text-sm bg-transparent border-b-2 border-venn-cobalt focus:outline-none py-1 text-venn-ink"
+                                />
+                                {q.type === 'institution' && (
+                                  <datalist id="ng-universities">
+                                    {NIGERIAN_UNIVERSITIES.map((uni) => (
+                                      <option key={uni} value={uni} />
+                                    ))}
+                                  </datalist>
+                                )}
+                              </>
                             )}
                           </div>
                         ) : (
                           <p
                             className={`text-[13px] sm:text-sm font-medium transition-colors group-hover/cell:text-venn-cobalt wrap-anywhere ${
-  showErr ? 'text-red-500 group-hover/cell:text-red-500' : 'text-venn-ink'
-}`}
+                              showErr ? 'text-red-500 group-hover/cell:text-red-500' : 'text-venn-ink'
+                            }`}
                           >
                             {displayVal ? (
                               displayVal
@@ -1198,6 +1276,24 @@ export default function Apply() {
                         </button>
                       ))}
                     </div>
+                  </div>
+                ) : currentQ.type === 'institution' ? (
+                  <div>
+                    <input
+                      type="text"
+                      list="ng-universities"
+                      autoFocus
+                      placeholder={currentQ.placeholder}
+                      value={formData.institution || ''}
+                      onChange={(e) => updateField('institution', e.target.value)}
+                      onKeyDown={handleKeyDown}
+                      className="w-full text-2xl sm:text-3xl bg-transparent border-b-2 border-venn-border py-3 focus:outline-none focus:border-venn-cobalt transition-colors text-venn-ink placeholder:text-venn-muted/45"
+                    />
+                    <datalist id="ng-universities">
+                      {NIGERIAN_UNIVERSITIES.map((uni) => (
+                        <option key={uni} value={uni} />
+                      ))}
+                    </datalist>
                   </div>
                 ) : currentQ.type === 'skills' ? (
                   <SkillPicker
