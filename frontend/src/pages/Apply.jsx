@@ -10,7 +10,6 @@ import {
   ShieldCheck,
   Users,
   SkipForward,
-  Lock,
   AlertCircle,
 } from 'lucide-react';
 import { VennLogo } from '../components/VennMark';
@@ -25,65 +24,125 @@ const STORAGE_KEYS = {
   review: 'venn_apply_review',
 };
 
-const ENGINEERING_SKILL_GROUPS = {
-  Frontend: [
-    'JavaScript',
-    'TypeScript',
-    'React',
-    'Next.js',
-    'Vue',
-    'HTML/CSS',
-    'Tailwind CSS',
-  ],
-  Backend: [
-    'Node.js',
-    'Express',
-    'Python',
-    'Django',
-    'FastAPI',
-    'PHP',
-    'Laravel',
-    'Go',
-    'Java',
-    'C#/.NET',
-    'REST APIs',
-  ],
-  Databases: ['PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'Firebase', 'Supabase'],
-  Mobile: ['Flutter', 'React Native', 'Kotlin', 'Swift'],
-  'Cloud & Data': [
-    'Docker',
-    'AWS',
-    'Linux',
-    'Git/GitHub',
-    'CI/CD',
-    'Data Analysis',
-    'Machine Learning',
-  ],
+const DOMAIN_SKILL_GROUPS = {
+  engineering: {
+    Frontend: ['JavaScript', 'TypeScript', 'React', 'Next.js', 'Vue', 'HTML/CSS', 'Tailwind CSS'],
+    Backend: [
+      'Node.js',
+      'Express',
+      'Python',
+      'Django',
+      'FastAPI',
+      'PHP',
+      'Laravel',
+      'Go',
+      'Java',
+      'C#/.NET',
+      'REST APIs',
+    ],
+    Databases: ['PostgreSQL', 'MySQL', 'MongoDB', 'Redis', 'Firebase', 'Supabase'],
+    Mobile: ['Flutter', 'React Native', 'Kotlin', 'Swift'],
+    'Cloud & DevOps': ['Docker', 'AWS', 'Linux', 'Git/GitHub', 'CI/CD'],
+  },
+  design: {
+    'UI/UX & Product': [
+      'UI/UX Design',
+      'Figma',
+      'Design Systems',
+      'Prototyping',
+      'Wireframing',
+      'Framer',
+      'UX Writing',
+    ],
+    'Brand & Graphic': [
+      'Brand Identity',
+      'Graphic Design',
+      'Adobe Illustrator',
+      'Adobe Photoshop',
+      'Packaging Design',
+      'Typography',
+      'Motion Design',
+    ],
+  },
+  data_bi: {
+    'Analytics & BI': [
+      'SQL',
+      'Microsoft Excel',
+      'Google Sheets',
+      'Power BI',
+      'Tableau',
+      'Looker Studio',
+      'Data Cleaning',
+    ],
+    'Data Science & Code': [
+      'Python',
+      'Pandas',
+      'NumPy',
+      'R',
+      'BigQuery',
+      'ETL Pipelines',
+      'Machine Learning',
+    ],
+  },
+  ai_ops: {
+    'AI Models & Agents': [
+      'OpenAI API',
+      'Claude API',
+      'Prompt Engineering',
+      'RAG & Vector DBs',
+      'AI Agents',
+      'Voice / WhatsApp Bots',
+      'Eval & Guardrails',
+    ],
+    'Automation & Stack': [
+      'n8n',
+      'Make',
+      'Zapier',
+      'Python',
+      'Node.js',
+      'REST APIs / Webhooks',
+      'Supabase / Airtable',
+    ],
+  },
+  growth: {
+    'Content & Organic': [
+      'Content Strategy',
+      'Copywriting',
+      'SEO',
+      'Social Media Growth',
+      'Short-Form Video',
+      'Email / Substack',
+      'Community Management',
+    ],
+    'Acquisition & Analytics': [
+      'Meta Ads',
+      'Google Ads',
+      'Google Analytics (GA4)',
+      'Conversion Rate (CRO)',
+      'Outbound / Partnerships',
+      'Product Launches',
+    ],
+  },
+  qa_support: {
+    'Testing & QA': [
+      'Manual QA Testing',
+      'Test Case Writing',
+      'Bug Triage & Reporting',
+      'Playwright',
+      'Cypress',
+      'Selenium',
+      'Regression Testing',
+    ],
+    'API & Support Ops': [
+      'Postman / API Testing',
+      'Browser DevTools',
+      'SQL Logs',
+      'Jira / Linear / Notion',
+      'Technical Documentation',
+      'Customer Onboarding',
+    ],
+  },
 };
-
-const DESIGN_SKILL_GROUPS = {
-  'UI/UX & Product': [
-    'UI/UX Design',
-    'Figma',
-    'Design Systems',
-    'Prototyping',
-    'Wireframing',
-    'Framer',
-    'UX Writing',
-  ],
-  'Brand & Graphic': [
-    'Brand Identity',
-    'Graphic Design',
-    'Adobe Illustrator',
-    'Adobe Photoshop',
-    'Packaging Design',
-    'Typography',
-    'Motion Design',
-  ],
-};
-
-const ENGINEERING_SKILLS_SET = new Set(Object.values(ENGINEERING_SKILL_GROUPS).flat());
-const DESIGN_SKILLS_SET = new Set(Object.values(DESIGN_SKILL_GROUPS).flat());
 
 const QUICK_CITIES = ['Lagos', 'Abuja', 'Enugu', 'Port Harcourt', 'Ibadan', 'Remote (Nigeria)'];
 
@@ -93,7 +152,95 @@ const TRACK_OPTIONS = [
   { value: 'fullstack', label: 'Full-Stack Engineering', hint: 'End-to-end web products' },
   { value: 'ui_ux', label: 'UI/UX Product Design', hint: 'Figma, product systems, prototypes' },
   { value: 'brand_design', label: 'Brand & Graphic Design', hint: 'Identity, packaging, Illustrator' },
+  { value: 'data_bi', label: 'Data & BI', hint: 'SQL, Power BI, Tableau, Python' },
+  { value: 'ai_ops', label: 'AI Ops & Automation', hint: 'n8n, Make, LLM APIs, AI agents' },
+  { value: 'growth', label: 'Growth & Content', hint: 'SEO, content, ads, community' },
+  { value: 'qa_support', label: 'QA & Tech Support', hint: 'Manual/automated QA, Postman, docs' },
 ];
+
+const TRACK_META = {
+  frontend: {
+    domain: 'engineering',
+    rolePlaceholder: 'e.g. Frontend Developer, React Engineer',
+    projectPlaceholder: 'e.g. CampusGate Web Portal',
+    linkLabel: 'GitHub / Live Repo',
+    linkQuestion: 'Paste your GitHub repo or live project link.',
+    linkPlaceholder: 'https://github.com/username/project',
+    driveSubtitle: 'Got a deployed URL or Drive walkthrough? Drop it here. Otherwise skip.',
+  },
+  backend: {
+    domain: 'engineering',
+    rolePlaceholder: 'e.g. Backend API Engineer, Node.js Developer',
+    projectPlaceholder: 'e.g. Paystack Webhook & Ledger Service',
+    linkLabel: 'GitHub / Live Repo',
+    linkQuestion: 'Paste your GitHub repo or live API documentation link.',
+    linkPlaceholder: 'https://github.com/username/api-service',
+    driveSubtitle: 'Got a live endpoint URL or architecture doc? Drop it here. Otherwise skip.',
+  },
+  fullstack: {
+    domain: 'engineering',
+    rolePlaceholder: 'e.g. Full-Stack Developer, Lead Builder',
+    projectPlaceholder: 'e.g. CampusGate Auth System',
+    linkLabel: 'GitHub / Live Repo',
+    linkQuestion: 'Paste your GitHub repo or live project link.',
+    linkPlaceholder: 'https://github.com/username/project',
+    driveSubtitle: 'Got a live demo URL or Drive walkthrough? Drop it here. Otherwise skip.',
+  },
+  ui_ux: {
+    domain: 'design',
+    rolePlaceholder: 'e.g. Product UI/UX Designer',
+    projectPlaceholder: 'e.g. Mobile Banking Redesign & Design System',
+    linkLabel: 'Portfolio / Figma Link',
+    linkQuestion: 'Paste your strongest Figma, Behance, or portfolio link.',
+    linkPlaceholder: 'https://figma.com/file/... or behance.net/your-work',
+    driveSubtitle: 'Got an interactive prototype or Drive case study? Drop it here. Otherwise skip.',
+  },
+  brand_design: {
+    domain: 'design',
+    rolePlaceholder: 'e.g. Lead Brand & Packaging Designer',
+    projectPlaceholder: 'e.g. Green Pureblend Brand Identity & Packaging',
+    linkLabel: 'Portfolio / Drive Link',
+    linkQuestion: 'Paste your strongest Behance, portfolio, or Google Drive link.',
+    linkPlaceholder: 'https://behance.net/your-work or drive.google.com/...',
+    driveSubtitle: 'Got extra mockups, brand guidelines, or social flyers? Drop it here. Otherwise skip.',
+  },
+  data_bi: {
+    domain: 'data_bi',
+    rolePlaceholder: 'e.g. Data Analyst, BI Dashboard Developer',
+    projectPlaceholder: 'e.g. Nigerian Fintech Churn & Cohort Dashboard',
+    linkLabel: 'Dashboard / Notebook Link',
+    linkQuestion: 'Paste your Power BI, Tableau, Google Colab, or SQL repo link.',
+    linkPlaceholder: 'https://public.tableau.com/... or colab.research.google.com/...',
+    driveSubtitle: 'Got a Notion write-up, Google Sheet, or Loom walkthrough? Drop it here. Otherwise skip.',
+  },
+  ai_ops: {
+    domain: 'ai_ops',
+    rolePlaceholder: 'e.g. AI Automation Builder, Prompt & Agent Engineer',
+    projectPlaceholder: 'e.g. WhatsApp Support & Invoice Automation Agent',
+    linkLabel: 'Workflow / Demo Link',
+    linkQuestion: 'Paste your live AI app, n8n/Make workflow, or Loom demo link.',
+    linkPlaceholder: 'https://loom.com/share/... or your-agent-demo.vercel.app',
+    driveSubtitle: 'Got a system-prompt doc, Notion breakdown, or GitHub repo? Drop it here. Otherwise skip.',
+  },
+  growth: {
+    domain: 'growth',
+    rolePlaceholder: 'e.g. Growth Marketer, Content & SEO Lead',
+    projectPlaceholder: 'e.g. 0-to-10k Waitlist & Organic Content Campaign',
+    linkLabel: 'Campaign / Portfolio Link',
+    linkQuestion: 'Paste your campaign case study, Notion doc, or live channel link.',
+    linkPlaceholder: 'https://notion.so/your-case-study or drive.google.com/...',
+    driveSubtitle: 'Got analytics screenshots, a Substack, or a landing page? Drop it here. Otherwise skip.',
+  },
+  qa_support: {
+    domain: 'qa_support',
+    rolePlaceholder: 'e.g. QA Engineer, Technical Support Specialist',
+    projectPlaceholder: 'e.g. End-to-End Checkout QA Suite & Bug Log',
+    linkLabel: 'Test Suite / Bug Log Link',
+    linkQuestion: 'Paste your QA test plan, Notion bug report, or Playwright repo link.',
+    linkPlaceholder: 'https://notion.so/qa-report or github.com/username/qa-tests',
+    driveSubtitle: 'Got a Postman collection, help-center doc, or Loom bug repro? Drop it here. Otherwise skip.',
+  },
+};
 
 const CAREER_STAGES = [
   { value: 'Final-Year Student', label: 'Final-Year Student', hint: 'Wrapping up degree / capstone' },
@@ -101,6 +248,12 @@ const CAREER_STAGES = [
   { value: 'Early-Career (1–2 yrs)', label: 'Early-Career Builder (1–2 yrs)', hint: 'Shipped client or startup work' },
   { value: 'Bootcamp / Self-Taught', label: 'Bootcamp / Self-Taught', hint: 'HNG, AltSchool, Genesys, or self-taught' },
 ];
+
+const EDUCATION_STAGES = new Set([
+  'Final-Year Student',
+  'Fresh Graduate (0–1 yr)',
+  'Early-Career (1–2 yrs)',
+]);
 
 const NYSC_OPTIONS = [
   { value: 'Completed', label: 'NYSC Completed' },
@@ -163,7 +316,6 @@ const EMPTY_FORM = {
   honestyConfirmed: false,
 };
 
-// Vertical scroll-like fade-up transition between questions
 const SCROLL_STEP_VARIANTS = {
   enter: (dir) => ({
     opacity: 0,
@@ -189,8 +341,8 @@ function trackLabelOf(value) {
   return TRACK_OPTIONS.find((t) => t.value === value)?.label || value;
 }
 
-function isDesignTrackValue(track) {
-  return track === 'ui_ux' || track === 'brand_design';
+function getTrackMeta(track) {
+  return TRACK_META[track] || TRACK_META.fullstack;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
@@ -222,7 +374,7 @@ function validateQuestion(q, data) {
 
   if (q.type === 'url') {
     if (/\s/.test(val) || !URL_REGEX.test(val)) {
-      return 'Add a valid link with a domain, e.g. github.com/you/repo or behance.net/you.';
+      return 'Add a valid link with a domain, e.g. github.com/you/repo or notion.so/your-work.';
     }
   }
 
@@ -236,12 +388,8 @@ function validateQuestion(q, data) {
   return '';
 }
 
-function SkillPicker({ isDesign, picked, other, onChange, onEnter }) {
-  const activeGroups = isDesign ? DESIGN_SKILL_GROUPS : ENGINEERING_SKILL_GROUPS;
-  const lockedGroups = isDesign ? ENGINEERING_SKILL_GROUPS : DESIGN_SKILL_GROUPS;
-  const lockedLabel = isDesign
-    ? 'Engineering · Available on Engineering tracks'
-    : 'Design & Brand · Available on Design tracks';
+function SkillPicker({ domain, picked, other, onChange, onEnter }) {
+  const activeGroups = DOMAIN_SKILL_GROUPS[domain] || DOMAIN_SKILL_GROUPS.engineering;
 
   const toggle = (skill) =>
     onChange(
@@ -251,7 +399,6 @@ function SkillPicker({ isDesign, picked, other, onChange, onEnter }) {
 
   return (
     <div className="space-y-5">
-      {/* Active Track Skills */}
       <div className="space-y-4">
         {Object.entries(activeGroups).map(([group, skills]) => (
           <div key={group}>
@@ -281,7 +428,6 @@ function SkillPicker({ isDesign, picked, other, onChange, onEnter }) {
         ))}
       </div>
 
-      {/* Custom Additional Tools */}
       <div className="pt-1">
         <p className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-muted mb-2">
           Anything else?
@@ -291,42 +437,9 @@ function SkillPicker({ isDesign, picked, other, onChange, onEnter }) {
           value={other}
           onChange={(e) => onChange(picked, e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && onEnter?.()}
-          placeholder={
-            isDesign
-              ? 'e.g. Blender, After Effects, CorelDraw (separate with commas)'
-              : 'e.g. Rust, GraphQL, Solidity (separate with commas)'
-          }
+          placeholder="Add any extra tools or frameworks (separate with commas)"
           className="w-full text-sm sm:text-base bg-transparent border-b-2 border-venn-border py-2 focus:outline-none focus:border-venn-cobalt transition-colors text-venn-ink placeholder:text-venn-muted/50"
         />
-      </div>
-
-      {/* Disabled Opposite-Domain Skills (Visibility without Clutter) */}
-      <div className="pt-4 border-t border-venn-border/70 space-y-3">
-        <div className="flex items-center gap-1.5 text-venn-muted/75">
-          <Lock className="w-3 h-3 shrink-0" />
-          <span className="font-label text-[10px] font-semibold uppercase tracking-[0.14em]">
-            {lockedLabel}
-          </span>
-        </div>
-
-        <div className="space-y-3 opacity-45 select-none">
-          {Object.entries(lockedGroups).map(([group, skills]) => (
-            <div key={group} className="flex flex-wrap items-center gap-1.5">
-              <span className="font-mono text-[10px] text-venn-muted mr-1">{group}:</span>
-              {skills.map((skill) => (
-                <button
-                  type="button"
-                  key={skill}
-                  disabled
-                  aria-disabled="true"
-                  className="px-2.5 py-1 rounded-md border border-venn-border bg-venn-canvas text-[11px] font-medium text-venn-muted cursor-not-allowed"
-                >
-                  {skill}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
       </div>
     </div>
   );
@@ -415,12 +528,7 @@ export default function Apply() {
   const [generatedGroupId, setGeneratedGroupId] = useState(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
 
-  const isDesignTrack = isDesignTrackValue(formData.track);
- const EDUCATION_STAGES = new Set([
-    'Final-Year Student',
-    'Fresh Graduate (0–1 yr)',
-    'Early-Career (1–2 yrs)',
-  ]);
+  const trackMeta = getTrackMeta(formData.track);
   const showEducationFields = EDUCATION_STAGES.has(formData.careerStage);
 
   const questions = [
@@ -473,7 +581,7 @@ export default function Apply() {
     },
   ];
 
- if (showEducationFields) {
+  if (showEducationFields) {
     questions.push(
       {
         id: 'institution',
@@ -518,9 +626,7 @@ export default function Apply() {
       label: 'Project Role',
       question: 'What was your exact role on your strongest shipped project?',
       type: 'text',
-      placeholder: isDesignTrack
-        ? 'e.g. Lead Brand Designer, Product UI Designer'
-        : 'e.g. Frontend Developer, Backend API Engineer',
+      placeholder: trackMeta.rolePlaceholder,
     }
   );
 
@@ -545,32 +651,25 @@ export default function Apply() {
         label: 'Project Name',
         question: 'What is the name of your strongest shipped project?',
         type: 'text',
-        placeholder: isDesignTrack
-          ? 'e.g. Green Pureblend Brand Identity & Packaging'
-          : 'e.g. CampusGate Auth System',
+        placeholder: trackMeta.projectPlaceholder,
       },
       {
         id: 'githubLink',
-        label: isDesignTrack ? 'Portfolio / File Link' : 'GitHub / Live Repo',
-        question: isDesignTrack
-          ? 'Paste your strongest portfolio, Behance, or Figma link.'
-          : 'Paste your GitHub repo or live project link.',
+        label: trackMeta.linkLabel,
+        question: trackMeta.linkQuestion,
         type: 'url',
-        placeholder: isDesignTrack
-          ? 'https://behance.net/your-work or figma.com/...'
-          : 'https://github.com/username/project',
+        placeholder: trackMeta.linkPlaceholder,
         subtitle:
           'This is what you will walk us through in a 10-minute live review—make sure it is genuinely yours.',
       },
       {
         id: 'driveLink',
         label: 'Secondary Link',
-        question: 'Got a live demo URL or extra portfolio folder? (Optional)',
+        question: 'Got a live demo URL or supporting case study? (Optional)',
         type: 'url',
         optional: true,
-        placeholder: 'https://your-live-app.vercel.app or drive.google.com/...',
-        subtitle:
-          'If you have a deployed site, prototype, or Drive case study, drop it here. Otherwise skip.',
+        placeholder: 'https://your-live-demo.com or drive.google.com/...',
+        subtitle: trackMeta.driveSubtitle,
       }
     );
   }
@@ -602,13 +701,12 @@ export default function Apply() {
     }));
   };
 
-  // Keep picked skills clean if the user switches between Engineering and Design tracks
   const updateField = (fieldId, value) => {
     setFieldError('');
     setFormData((prev) => {
       if (fieldId === 'track') {
-        const nextIsDesign = isDesignTrackValue(value);
-        const allowed = nextIsDesign ? DESIGN_SKILLS_SET : ENGINEERING_SKILLS_SET;
+        const nextDomain = getTrackMeta(value).domain;
+        const allowed = new Set(Object.values(DOMAIN_SKILL_GROUPS[nextDomain] || {}).flat());
         const filteredPicked = prev.skillsPicked.filter((s) => allowed.has(s));
         return {
           ...prev,
@@ -634,7 +732,6 @@ export default function Apply() {
       return;
     }
 
-    // Auto-normalize URLs cleanly before moving on
     if (currentQ.type === 'url' && formData[currentQ.id]?.trim()) {
       updateField(currentQ.id, normalizeUrl(formData[currentQ.id]));
     }
@@ -678,7 +775,6 @@ export default function Apply() {
   };
 
   const submitProfile = async () => {
-    // Re-validate every field before submitting (catches inline edits)
     for (const q of questions) {
       const err = validateQuestion(q, formData);
       if (err) {
@@ -747,7 +843,6 @@ export default function Apply() {
     String(formData[currentQ.id] || '').trim().length > 0 &&
     !validateQuestion(currentQ, formData);
 
-  // 1. SUCCESS SCREEN
   if (submitState === 'success') {
     return (
       <div className="min-h-screen bg-venn-canvas text-venn-ink flex flex-col selection:bg-venn-cobalt selection:text-white">
@@ -820,7 +915,6 @@ export default function Apply() {
     );
   }
 
-  // 2. FULL-WIDTH RECTANGLE FINAL CHECK + VERTICAL-ONLY SMOOTH EXPAND + BOTTOM BAR
   if (isReviewing) {
     const errorCount = questions.filter((q) => Boolean(validateQuestion(q, formData))).length;
     const regularCount = questions.length - 1;
@@ -837,7 +931,6 @@ export default function Apply() {
             transition={{ duration: 0.28, ease: EASE_LUCID }}
             className="max-w-7xl w-full mx-auto space-y-6"
           >
-            {/* Header Row */}
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
                 <button
@@ -871,7 +964,6 @@ export default function Apply() {
               </div>
             </div>
 
-            {/* FULL-WIDTH RECTANGLE PROFILE CARD (Locked Column Slots, Vertical-Only Expand) */}
             <div className="rounded-2xl border border-venn-border bg-venn-surface p-5 sm:p-6 shadow-[0_16px_44px_-24px_rgba(15,17,21,0.12)]">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 items-start">
                 {questions.map((q, idx) => {
@@ -885,7 +977,6 @@ export default function Apply() {
                   const tooltipBelow = idx < 4;
                   const alignRight = idx % 4 === 3;
 
-                  // Fixed column spans — never shift horizontally when clicked
                   const fixedSpanClass = isSkills
                     ? remainder === 1
                       ? 'sm:col-span-2 lg:col-span-3'
@@ -923,7 +1014,6 @@ export default function Apply() {
                             : ''
                       }`}
                     >
-                      {/* Theme-Native, Airy Hover Pop-up for Error Boxes */}
                       {showErr && (
                         <div
                           role="tooltip"
@@ -951,7 +1041,6 @@ export default function Apply() {
                         </div>
                       )}
 
-                      {/* Card Label Row */}
                       <div className="flex items-center justify-between gap-2 mb-2">
                         <span className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-muted truncate">
                           {q.label}
@@ -980,14 +1069,13 @@ export default function Apply() {
                         )}
                       </div>
 
-                      {/* Smooth Vertical-Only Height Expansion */}
                       <SmoothVerticalExpand>
                         {isEditing ? (
                           <div onClick={(e) => e.stopPropagation()}>
                             {q.type === 'skills' ? (
                               <div className="space-y-4 pt-1">
                                 <SkillPicker
-                                  isDesign={isDesignTrack}
+                                  domain={trackMeta.domain}
                                   picked={formData.skillsPicked}
                                   other={formData.skillsOther}
                                   onChange={updateSkills}
@@ -1075,7 +1163,6 @@ export default function Apply() {
               </div>
             </div>
 
-            {/* FULL-WIDTH BOTTOM CONFIRMATION & ACTION BAR */}
             <div className="rounded-2xl border border-venn-border bg-venn-surface p-4 sm:p-5 shadow-[0_16px_44px_-24px_rgba(15,17,21,0.12)] space-y-3.5">
               {submitState === 'error' && (
                 <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
@@ -1085,7 +1172,6 @@ export default function Apply() {
               )}
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                {/* Checkmark 1 */}
                 <label className="lg:col-span-4 flex items-start gap-3 p-4 rounded-xl bg-venn-canvas/60 border border-venn-border hover:border-venn-ink/30 transition cursor-pointer">
                   <input
                     type="checkbox"
@@ -1107,7 +1193,6 @@ export default function Apply() {
                   </div>
                 </label>
 
-                {/* Checkmark 2 */}
                 <label className="lg:col-span-4 flex items-start gap-3 p-4 rounded-xl bg-venn-canvas/60 border border-venn-border hover:border-venn-ink/30 transition cursor-pointer">
                   <input
                     type="checkbox"
@@ -1130,7 +1215,6 @@ export default function Apply() {
                   </div>
                 </label>
 
-                {/* Submit Button */}
                 <div className="lg:col-span-4 flex items-center">
                   <button
                     type="button"
@@ -1150,12 +1234,10 @@ export default function Apply() {
     );
   }
 
-  // 3. VERTICAL SCROLL-FADE QUESTION FLOW
   return (
     <div className="min-h-screen bg-venn-canvas text-venn-ink flex flex-col selection:bg-venn-cobalt selection:text-white">
       <ApplyHeader teamGroupId={teamGroupId} />
 
-      {/* Progress Rail */}
       <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-8">
         {teamGroupId && (
           <div className="mb-5 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-venn-cobalt-tint text-venn-cobalt text-xs font-medium">
@@ -1189,7 +1271,6 @@ export default function Apply() {
         </div>
       </div>
 
-      {/* Active Question Stage */}
       <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-10 overflow-hidden">
         <div className="max-w-3xl w-full">
           <AnimatePresence mode="wait" custom={direction} initial={false}>
@@ -1218,7 +1299,11 @@ export default function Apply() {
 
               <div className="mt-8">
                 {currentQ.type === 'cards' ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div
+                    className={`grid grid-cols-1 gap-3 ${
+                      currentQ.options.length > 6 ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-2'
+                    }`}
+                  >
                     {currentQ.options.map((opt) => {
                       const selected = formData[currentQ.id] === opt.value;
                       return (
@@ -1297,7 +1382,7 @@ export default function Apply() {
                   </div>
                 ) : currentQ.type === 'skills' ? (
                   <SkillPicker
-                    isDesign={isDesignTrack}
+                    domain={trackMeta.domain}
                     picked={formData.skillsPicked}
                     other={formData.skillsOther}
                     onChange={updateSkills}
@@ -1329,7 +1414,6 @@ export default function Apply() {
                   </div>
                 )}
 
-                {/* Inline Validation Hint */}
                 <AnimatePresence initial={false}>
                   {fieldError && (
                     <motion.p
