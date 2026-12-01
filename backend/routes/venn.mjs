@@ -385,13 +385,25 @@ export const vennAdminRouter = express.Router();
 
 vennAdminRouter.get('/overview', async (_req, res) => {
   try {
-    const [builders, requests, packs, connections, verifications] = await Promise.all([
+    const results = await Promise.allSettled([
       db.select().from(students).orderBy(desc(students.createdAt)),
       db.select().from(vennHiringRequests).orderBy(desc(vennHiringRequests.createdAt)),
       db.select().from(vennDecisionPacks).orderBy(desc(vennDecisionPacks.createdAt)),
       db.select().from(vennPackConnections).orderBy(desc(vennPackConnections.createdAt)),
       db.select().from(vennVerificationTokens).orderBy(desc(vennVerificationTokens.createdAt)),
     ]);
+
+    const builders = results[0].status === 'fulfilled' ? results[0].value : [];
+    const requests = results[1].status === 'fulfilled' ? results[1].value : [];
+    const packs = results[2].status === 'fulfilled' ? results[2].value : [];
+    const connections = results[3].status === 'fulfilled' ? results[3].value : [];
+    const verifications = results[4].status === 'fulfilled' ? results[4].value : [];
+
+    results.forEach((r, idx) => {
+      if (r.status === 'rejected') {
+        console.error(`Venn overview query [${idx}] failed:`, r.reason?.cause || r.reason);
+      }
+    });
 
     const countBy = (list, getKey) =>
       list.reduce((acc, item) => {
@@ -421,62 +433,11 @@ vennAdminRouter.get('/overview', async (_req, res) => {
       verifications,
     });
   } catch (err) {
-    console.error('Error loading Venn admin overview:', err);
-    return res.status(500).json({ error: 'Failed to load Venn overview.' });
-  }
-});
-
-vennAdminRouter.patch('/requests/:id/status', async (req, res) => {
-  try {
-    const id = Number(req.params.id);
-    const { status } = req.body || {};
-    const allowed = new Set(['new', 'confirmed', 'paid', 'delivered']);
-    if (!id || !allowed.has(status)) {
-      return res.status(400).json({ error: 'Invalid request ID or status.' });
-    }
-
-    const [updated] = await db
-      .update(vennHiringRequests)
-      .set({ status })
-      .where(eq(vennHiringRequests.id, id))
-      .returning();
-
-    return res.json({ success: true, request: updated });
-  } catch (err) {
-    console.error('Error updating request status:', err);
-    return res.status(500).json({ error: 'Could not update request status.' });
-  }
-});
-
-vennAdminRouter.post('/verify/create', async (req, res) => {
-  try {
-    const { candidateName, candidateEmail, roleContext, docRequirement } = req.body || {};
-    if (!candidateName || !roleContext) {
-      return res.status(400).json({ error: 'Candidate name and role context are required.' });
-    }
-
-    const token = crypto.randomBytes(24).toString('hex');
-    const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
-    const baseUrl = (process.env.FRONTEND_URL || 'https://usevenn.vercel.app').replace(/\/$/, '');
-
-    await db.insert(vennVerificationTokens).values({
-      token,
-      candidateName: candidateName.trim(),
-      candidateEmail: candidateEmail ? candidateEmail.trim() : null,
-      roleContext: roleContext.trim(),
-      docRequirement:
-        docRequirement?.trim() || 'NYSC Call-up Letter, Certificate, or Statement of Result',
-      expiresAt,
+    const pgErr = err?.cause || err;
+    console.error('Error loading Venn admin overview:', pgErr);
+    return res.status(500).json({
+      error: pgErr.detail || pgErr.message || 'Failed to load Venn overview.',
     });
-
-    return res.status(201).json({
-      success: true,
-      verifyUrl: `${baseUrl}/verify/${token}`,
-      expiresAt,
-    });
-  } catch (err) {
-    console.error('Error creating verification token:', err);
-    return res.status(500).json({ error: 'Could not create verification link.' });
   }
 });
 

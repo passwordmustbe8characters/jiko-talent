@@ -1,45 +1,68 @@
 import { useState } from 'react';
 import { api, setToken } from './api';
-import { ErrorBox, primaryBtn } from './ui';
 
 export default function Login({ onSuccess }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const submit = async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setBusy(true);
     setError('');
+    setLoading(true);
     try {
-      const { token } = await api('/login', { method: 'POST', body: { password } });
-      setToken(token);
+      const data = await api('/login', {
+        method: 'POST',
+        body: { password },
+      });
+      setToken(data.token);
       onSuccess();
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Invalid password');
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F4F0] flex items-center justify-center p-6 selection:bg-rose-200">
-      <form onSubmit={submit} className="w-full max-w-sm bg-white rounded-3xl shadow-xl border border-slate-200 p-8 space-y-6">
+    <div className="min-h-screen bg-[#F4F4F0] flex items-center justify-center p-4 font-['Alan_Sans',_sans-serif]">
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-sm rounded-3xl bg-white p-8 shadow-sm border border-slate-200/80 space-y-6"
+      >
         <div>
-          <h1 className="text-3xl font-bold font-['Sora',_sans-serif] text-slate-900">Jiko Admin</h1>
-          <p className="text-sm text-slate-500 font-['Alan_Sans',_sans-serif] mt-1">Private area. Sign in to continue.</p>
+          <h1 className="text-2xl font-bold text-slate-900 font-['Sora',_sans-serif]">
+            Venn Admin
+          </h1>
+          <p className="mt-1 text-xs text-slate-500">
+            Private area. Sign in to continue.
+          </p>
         </div>
-        <ErrorBox>{error}</ErrorBox>
-        <input
-          type="password"
-          autoFocus
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Password"
-          className="w-full text-lg bg-transparent border-b-2 border-slate-300 py-3 focus:outline-none focus:border-rose-900 transition-colors font-['Alan_Sans',_sans-serif]"
-        />
-        <button type="submit" disabled={busy || !password} className={`w-full ${primaryBtn}`}>
-          {busy ? 'Signing in...' : 'Sign in'}
+
+        {error && (
+          <p className="rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-xs font-medium text-rose-700">
+            {error}
+          </p>
+        )}
+
+        <div>
+          <input
+            type="password"
+            required
+            autoFocus
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Password"
+            className="w-full border-b-2 border-slate-300 bg-transparent py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-600 transition"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full rounded-full bg-slate-900 py-2.5 text-xs font-bold text-white hover:bg-blue-600 disabled:opacity-50 transition cursor-pointer"
+        >
+          {loading ? 'Signing in...' : 'Sign in'}
         </button>
       </form>
     </div>
