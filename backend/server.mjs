@@ -14,13 +14,31 @@ import { saveStudentTags } from './src/lead-pipeline/studentTags.mjs';
 const app = express();
 const PORT = process.env.PORT || 3000;
 const jikoStudents = schema.jikoStudents || schema.students;
-const allowedOrigins = [
-  'https://usevenn.vercel.app',
-  'https://jiko-talent.vercel.app',
-  'http://localhost:5173',
-  'http://localhost:5174',
-  process.env.FRONTEND_URL,
-].filter(Boolean);
+const allowedOrigins = new Set(
+  [
+    'https://usevenn.vercel.app',
+    'https://jiko-talent.vercel.app',
+    'http://localhost:5173',
+    'http://localhost:5174',
+    process.env.FRONTEND_URL,
+  ]
+    .filter(Boolean)
+    .map((url) => url.replace(/\/$/, ''))
+);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin.replace(/\/$/, ''))) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-secret'],
+    credentials: true,
+  })
+);
 
 app.use(cors({
   origin: [
