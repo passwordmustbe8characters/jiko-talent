@@ -5,10 +5,12 @@ import crypto from 'node:crypto';
 import multer from 'multer';
 import { db } from '../db/index.js';
 import {
+  students,
   vennHiringRequests,
   vennDecisionPacks,
   vennPackCandidates,
   vennPackConnections,
+  vennVerificationTokens,
 } from '../db/schema.js';
 
 const router = express.Router();
