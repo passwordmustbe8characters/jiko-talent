@@ -6,14 +6,17 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Filter,
   Layers,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
+  Tag,
   Trash2,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { api } from './api';
 
@@ -43,6 +46,37 @@ const STATUS_STYLES = {
   paid: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   delivered: 'bg-purple-50 text-purple-800 border-purple-200',
 };
+
+function parseSkillTags(raw) {
+  if (Array.isArray(raw)) {
+    return raw.map((s) => String(s || '').trim()).filter(Boolean);
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    return raw
+      .split(/[,;\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function normalizeSkillToken(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/\.js$/i, '')
+    .replace(/[^a-z0-9+#/]+/g, ' ')
+    .trim();
+}
+
+function skillsOverlap(builderSkill, targetTag) {
+  const a = normalizeSkillToken(builderSkill);
+  const b = normalizeSkillToken(targetTag);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length >= 3 && b.includes(a)) return true;
+  if (b.length >= 3 && a.includes(b)) return true;
+  return false;
+}
 
 function makeEmptyCandidate() {
   return {
@@ -80,6 +114,9 @@ export default function VennCommandCenter() {
   const [search, setSearch] = useState('');
   const [copiedId, setCopiedId] = useState(null);
   const [generatingFor, setGeneratingFor] = useState(null);
+
+  // Tag-Based Shortlist Matching State
+  const [matchContext, setMatchContext] = useState(null);
 
   // Decision Pack Creator State
   const [packForm, setPackForm] = useState({
@@ -185,6 +222,39 @@ export default function VennCommandCenter() {
     }
   };
 
+  const handleStartTagMatch = (req) => {
+    const reqTrack = (req.track || '').toLowerCase();
+    const skillTags = parseSkillTags(req.mustHaveSkills);
+
+    setTrackFilter('all');
+    setSearch('');
+    setMatchContext({
+      requestId: req.id,
+      companyName: req.companyName,
+      roleTitle: req.roleTitle,
+      track: reqTrack,
+      enforceTrack: Boolean(reqTrack),
+      includeFullstack: reqTrack === 'frontend' || reqTrack === 'backend',
+      workMode: req.workMode || '',
+      budgetRange: req.budgetRange || '',
+      allSkills: skillTags,
+      activeSkills: skillTags,
+      requireSkillOverlap: false,
+    });
+    setActiveTab('builders');
+  };
+
+  const toggleMatchSkillTag = (skill) => {
+    setMatchContext((prev) => {
+      if (!prev) return prev;
+      const exists = prev.activeSkills.includes(skill);
+      const nextSkills = exists
+        ? prev.activeSkills.filter((s) => s !== skill)
+        : [...prev.activeSkills, skill];
+      return { ...prev, activeSkills: nextSkills };
+    });
+  };
+
   const handlePrefillFromRequest = (reqId) => {
     if (!reqId) {
       setPackForm((prev) => ({ ...prev, requestId: '' }));
@@ -202,10 +272,15 @@ export default function VennCommandCenter() {
     }));
   };
 
-  const handleAddBuilderToPack = (builderId) => {
+  const handleAddBuilderToPack = (builderId, linkedRequestId = null) => {
     if (!builderId || packCandidates.length >= 5) return;
     const b = data?.builders?.find((item) => String(item.id) === String(builderId));
     if (!b) return;
+
+    if (linkedRequestId && String(packForm.requestId) !== String(linkedRequestId)) {
+      handlePrefillFromRequest(linkedRequestId);
+    }
+
     if (packCandidates.some((c) => c.studentId === b.id)) {
       alert(`${b.name} is already in this Decision Pack.`);
       return;
@@ -327,16 +402,65 @@ export default function VennCommandCenter() {
 
   const filteredBuilders = useMemo(() => {
     if (!data?.builders) return [];
-    return data.builders.filter((b) => {
-      if (trackFilter !== 'all' && (b.track || '').toLowerCase() !== trackFilter) return false;
+
+    const enriched = data.builders.map((b) => {
+      const builderSkills = parseSkillTags(b.skills);
+      if (!matchContext) {
+        return { ...b, _builderSkills: builderSkills, _matchedTags: [], _matchScore: 0 };
+      }
+
+      const matchedTags = matchContext.activeSkills.filter((reqSkill) =>
+        builderSkills.some((bs) => skillsOverlap(bs, reqSkill))
+      );
+
+      return {
+        ...b,
+        _builderSkills: builderSkills,
+        _matchedTags: matchedTags,
+        _matchScore: matchedTags.length,
+      };
+    });
+
+    const filtered = enriched.filter((b) => {
+      const bTrack = (b.track || '').toLowerCase();
+
+      if (matchContext) {
+        if (matchContext.enforceTrack && matchContext.track) {
+          const directMatch = bTrack === matchContext.track;
+          const fullstackMatch = matchContext.includeFullstack && bTrack === 'fullstack';
+          if (!directMatch && !fullstackMatch) return false;
+        }
+        if (
+          matchContext.requireSkillOverlap &&
+          matchContext.activeSkills.length > 0 &&
+          b._matchScore === 0
+        ) {
+          return false;
+        }
+      } else if (trackFilter !== 'all' && bTrack !== trackFilter) {
+        return false;
+      }
+
       if (search.trim()) {
         const q = search.toLowerCase();
         const hay = `${b.name} ${b.email} ${b.city || ''} ${b.institution || ''} ${b.courseOfStudy || ''} ${b.skills || ''} ${b.roleInProject || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
+
       return true;
     });
-  }, [data, trackFilter, search]);
+
+    if (matchContext) {
+      return filtered.sort((a, b) => {
+        if (b._matchScore !== a._matchScore) return b._matchScore - a._matchScore;
+        const aExact = (a.track || '').toLowerCase() === matchContext.track ? 1 : 0;
+        const bExact = (b.track || '').toLowerCase() === matchContext.track ? 1 : 0;
+        return bExact - aExact;
+      });
+    }
+
+    return filtered;
+  }, [data, matchContext, trackFilter, search]);
 
   if (loading && !data) {
     return (
@@ -463,11 +587,12 @@ export default function VennCommandCenter() {
                   <button
                     key={track}
                     onClick={() => {
+                      setMatchContext(null);
                       setActiveTab('builders');
                       setTrackFilter(trackFilter === track ? 'all' : track);
                     }}
                     className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
-                      trackFilter === track
+                      !matchContext && trackFilter === track
                         ? 'border-blue-600 bg-blue-600 text-white'
                         : 'border-slate-200 bg-[#F4F4F0] text-slate-700 hover:border-slate-300'
                     }`}
@@ -550,7 +675,7 @@ export default function VennCommandCenter() {
 
         {(activeTab === 'requests' || activeTab === 'builders') && (
           <div className="flex flex-wrap items-center gap-2">
-            {trackFilter !== 'all' && (
+            {!matchContext && trackFilter !== 'all' && (
               <button
                 onClick={() => setTrackFilter('all')}
                 className="rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-xs font-bold text-blue-700 cursor-pointer"
@@ -595,200 +720,405 @@ export default function VennCommandCenter() {
               No shortlist requests match your current filter.
             </div>
           ) : (
-            filteredRequests.map((req) => (
-              <div
-                key={req.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3"
-              >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-bold text-sm text-slate-900">{req.companyName}</h3>
-                      <span className="rounded-lg bg-[#F4F4F0] px-2 py-0.5 text-[11px] font-bold text-slate-700">
-                        {TIER_LABELS[req.tier] || req.tier}
-                      </span>
-                      <span className="rounded-lg bg-[#F4F4F0] px-2 py-0.5 text-[11px] text-slate-600">
-                        {TRACK_LABELS[req.track] || req.track}
-                      </span>
-                      {req.requiresDocCheck && (
-                        <span className="rounded-lg bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-                          Doc Check Requested
+            filteredRequests.map((req) => {
+              const reqSkills = parseSkillTags(req.mustHaveSkills);
+              return (
+                <div
+                  key={req.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3"
+                >
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-bold text-sm text-slate-900">{req.companyName}</h3>
+                        <span className="rounded-lg bg-[#F4F4F0] px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                          {TIER_LABELS[req.tier] || req.tier}
                         </span>
-                      )}
+                        <span className="rounded-lg bg-[#F4F4F0] px-2 py-0.5 text-[11px] text-slate-600">
+                          {TRACK_LABELS[req.track] || req.track}
+                        </span>
+                        {req.requiresDocCheck && (
+                          <span className="rounded-lg bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                            Doc Check Requested
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs font-bold text-slate-800">
+                        Role: {req.roleTitle} ·{' '}
+                        <span className="font-normal text-slate-500">
+                          {req.workMode} · {req.budgetRange}
+                        </span>
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        Contact: {req.contactName} ({req.email} ·{' '}
+                        <a
+                          href={`https://wa.me/${req.whatsapp.replace(/\D/g, '')}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-bold text-blue-600 underline"
+                        >
+                          {req.whatsapp}
+                        </a>
+                        )
+                      </p>
                     </div>
-                    <p className="mt-1 text-xs font-bold text-slate-800">
-                      Role: {req.roleTitle} ·{' '}
-                      <span className="font-normal text-slate-500">
-                        {req.workMode} · {req.budgetRange}
-                      </span>
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      Contact: {req.contactName} ({req.email} ·{' '}
-                      <a
-                        href={`https://wa.me/${req.whatsapp.replace(/\D/g, '')}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="font-bold text-blue-600 underline"
+
+                    <div className="flex flex-wrap items-center gap-2 self-start">
+                      <button
+                        type="button"
+                        onClick={() => handleStartTagMatch(req)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-600 transition cursor-pointer"
                       >
-                        {req.whatsapp}
-                      </a>
-                      )
-                    </p>
+                        <Filter className="h-3.5 w-3.5" />
+                        Match Builders
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handlePrefillFromRequest(req.id);
+                          setActiveTab('packs');
+                        }}
+                        className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 cursor-pointer"
+                      >
+                        Build Pack →
+                      </button>
+                      <select
+                        value={req.status}
+                        onChange={(e) => handleStatusChange(req.id, e.target.value)}
+                        className={`rounded-xl border px-3 py-1.5 text-xs font-bold outline-none cursor-pointer ${
+                          STATUS_STYLES[req.status] || 'border-slate-200 bg-white'
+                        }`}
+                      >
+                        <option value="new">New</option>
+                        <option value="confirmed">Confirmed</option>
+                        <option value="paid">Paid</option>
+                        <option value="delivered">Delivered</option>
+                      </select>
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-start">
-                    <button
-                      onClick={() => {
-                        handlePrefillFromRequest(req.id);
-                        setActiveTab('packs');
-                      }}
-                      className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 cursor-pointer"
-                    >
-                      Build Pack →
-                    </button>
-                    <select
-                      value={req.status}
-                      onChange={(e) => handleStatusChange(req.id, e.target.value)}
-                      className={`rounded-xl border px-3 py-1.5 text-xs font-bold outline-none cursor-pointer ${
-                        STATUS_STYLES[req.status] || 'border-slate-200 bg-white'
-                      }`}
-                    >
-                      <option value="new">New</option>
-                      <option value="confirmed">Confirmed</option>
-                      <option value="paid">Paid</option>
-                      <option value="delivered">Delivered</option>
-                    </select>
-                  </div>
+                  {reqSkills.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {reqSkills.map((skill, idx) => (
+                        <span
+                          key={idx}
+                          className="rounded-md border border-slate-200 bg-[#F4F4F0] px-2 py-0.5 text-[11px] text-slate-700"
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <p className="rounded-xl bg-[#F4F4F0] p-3 text-xs leading-relaxed text-slate-600">
+                    {req.brief}
+                  </p>
                 </div>
-
-                {Array.isArray(req.mustHaveSkills) && req.mustHaveSkills.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {req.mustHaveSkills.map((skill, idx) => (
-                      <span
-                        key={idx}
-                        className="rounded-md border border-slate-200 bg-[#F4F4F0] px-2 py-0.5 text-[11px] text-slate-700"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                <p className="rounded-xl bg-[#F4F4F0] p-3 text-xs leading-relaxed text-slate-600">
-                  {req.brief}
-                </p>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       )}
 
       {/* TAB 2: BUILDER SIGN-UPS */}
       {activeTab === 'builders' && (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-200 bg-[#F4F4F0]/70 text-[11px] uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Builder</th>
-                <th className="px-4 py-3">Category &amp; Stage</th>
-                <th className="px-4 py-3">Location &amp; Pay</th>
-                <th className="px-4 py-3">Proof &amp; Skills</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filteredBuilders.length === 0 ? (
+        <div className="space-y-3">
+          {/* Active Tag-Based Request Matcher Banner */}
+          {matchContext && (
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/80 p-4 space-y-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white">
+                    <Tag className="h-3 w-3" />
+                    Auto-Matched Pool
+                  </span>
+                  <p className="text-xs font-bold text-slate-900">
+                    {matchContext.companyName} — {matchContext.roleTitle}
+                  </p>
+                  <span className="text-[11px] text-slate-600">
+                    ({filteredBuilders.length}{' '}
+                    {filteredBuilders.length === 1 ? 'builder' : 'builders'} · Budget:{' '}
+                    {matchContext.budgetRange || 'Open'} · {matchContext.workMode || 'Any mode'})
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handlePrefillFromRequest(matchContext.requestId);
+                      setActiveTab('packs');
+                    }}
+                    className="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700 cursor-pointer"
+                  >
+                    Open Pack ({packCandidates.length}/5) →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMatchContext(null)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-slate-400 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Clear
+                  </button>
+                </div>
+              </div>
+
+              {/* Interactive Tag Toggles */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mr-1">
+                  Tags:
+                </span>
+
+                {matchContext.track && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMatchContext((prev) => ({ ...prev, enforceTrack: !prev.enforceTrack }))
+                    }
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                      matchContext.enforceTrack
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-300 bg-white text-slate-500 line-through'
+                    }`}
+                  >
+                    Track: {TRACK_LABELS[matchContext.track] || matchContext.track}
+                  </button>
+                )}
+
+                {(matchContext.track === 'frontend' || matchContext.track === 'backend') &&
+                  matchContext.enforceTrack && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setMatchContext((prev) => ({
+                          ...prev,
+                          includeFullstack: !prev.includeFullstack,
+                        }))
+                      }
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                        matchContext.includeFullstack
+                          ? 'border-blue-600 bg-blue-600 text-white'
+                          : 'border-slate-300 bg-white text-slate-600'
+                      }`}
+                    >
+                      {matchContext.includeFullstack ? '✓ ' : '+ '}Include Full-Stack
+                    </button>
+                  )}
+
+                {matchContext.allSkills.map((skill) => {
+                  const active = matchContext.activeSkills.includes(skill);
+                  return (
+                    <button
+                      key={skill}
+                      type="button"
+                      onClick={() => toggleMatchSkillTag(skill)}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                        active
+                          ? 'border-blue-600 bg-blue-600 text-white'
+                          : 'border-slate-300 bg-white text-slate-400 line-through'
+                      }`}
+                    >
+                      {active && <Check className="h-3 w-3" />}
+                      {skill}
+                    </button>
+                  );
+                })}
+
+                {matchContext.activeSkills.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setMatchContext((prev) => ({
+                        ...prev,
+                        requireSkillOverlap: !prev.requireSkillOverlap,
+                      }))
+                    }
+                    className={`ml-auto inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                      matchContext.requireSkillOverlap
+                        ? 'border-emerald-700 bg-emerald-700 text-white'
+                        : 'border-slate-300 bg-white text-slate-700'
+                    }`}
+                  >
+                    {matchContext.requireSkillOverlap
+                      ? 'Showing Skill Matches Only'
+                      : 'Filter: Require ≥1 Skill Tag'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+            <table className="w-full text-left text-xs">
+              <thead className="border-b border-slate-200 bg-[#F4F4F0]/70 text-[11px] uppercase text-slate-500">
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
-                    No builder sign-ups match your filter.
-                  </td>
+                  <th className="px-4 py-3">Builder</th>
+                  <th className="px-4 py-3">Category &amp; Stage</th>
+                  <th className="px-4 py-3">Location &amp; Pay</th>
+                  <th className="px-4 py-3">Proof &amp; Skills</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
-              ) : (
-                filteredBuilders.map((b) => (
-                  <tr key={b.id} className="hover:bg-slate-50/70">
-                    <td className="px-4 py-3.5 align-top">
-                      <p className="font-bold text-slate-900">{b.name}</p>
-                      <p className="text-slate-500">{b.email}</p>
-                      <a
-                        href={`https://wa.me/${(b.whatsappNumber || '').replace(/\D/g, '')}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-[11px] font-bold text-blue-600 underline"
-                      >
-                        {b.whatsappNumber}
-                      </a>
-                    </td>
-                    <td className="px-4 py-3.5 align-top space-y-1">
-                      <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 font-bold text-blue-700">
-                        {TRACK_LABELS[b.track] || b.track || 'Unspecified'}
-                      </span>
-                      <p className="text-slate-500 capitalize">
-                        {(b.careerStage || '').replace(/_/g, ' ')} · NYSC:{' '}
-                        {(b.nyscStatus || '').replace(/_/g, ' ')}
-                      </p>
-                      {(b.institution || b.courseOfStudy) && (
-                        <p className="text-[11px] font-medium text-slate-700 pt-0.5">
-                          {b.institution || 'Institution not listed'}
-                          {b.courseOfStudy ? ` · ${b.courseOfStudy}` : ''}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5 align-top">
-                      <p className="font-bold text-slate-800">{b.city || '—'}</p>
-                      <p className="text-slate-500">{b.salaryExpectation || '—'}</p>
-                    </td>
-                    <td className="px-4 py-3.5 align-top max-w-xs space-y-1">
-                      <p className="font-bold text-slate-800 truncate">
-                        {b.projectTitle || b.roleInProject}
-                      </p>
-                      <p className="text-slate-500 line-clamp-2">{b.skills}</p>
-                      <div className="flex items-center gap-3 pt-0.5">
-                        {b.githubLink && (
-                          <a
-                            href={b.githubLink}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 underline"
-                          >
-                            Primary Link <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
-                        {b.driveLink && (
-                          <a
-                            href={b.driveLink}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 underline"
-                          >
-                            Secondary <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 align-top text-right">
-                      <button
-                        onClick={() => handleGenerateVerifyLink(b)}
-                        disabled={generatingFor === b.id}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-[#F4F4F0] px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:border-slate-400 cursor-pointer"
-                      >
-                        {copiedId === `builder-${b.id}` ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
-                            Copied Verify URL
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" />
-                            {generatingFor === b.id ? 'Creating...' : 'Copy Verify Link'}
-                          </>
-                        )}
-                      </button>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredBuilders.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                      No builder sign-ups match your current tags or filter.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : (
+                  filteredBuilders.map((b) => {
+                    const alreadyInPack = packCandidates.some((c) => c.studentId === b.id);
+                    return (
+                      <tr key={b.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3.5 align-top">
+                          <p className="font-bold text-slate-900">{b.name}</p>
+                          <p className="text-slate-500">{b.email}</p>
+                          <a
+                            href={`https://wa.me/${(b.whatsappNumber || '').replace(/\D/g, '')}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[11px] font-bold text-blue-600 underline"
+                          >
+                            {b.whatsappNumber}
+                          </a>
+                        </td>
+                        <td className="px-4 py-3.5 align-top space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="inline-block rounded-md bg-blue-50 px-2 py-0.5 font-bold text-blue-700">
+                              {TRACK_LABELS[b.track] || b.track || 'Unspecified'}
+                            </span>
+                            {matchContext && matchContext.activeSkills.length > 0 && (
+                              <span
+                                className={`inline-block rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                                  b._matchScore > 0
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : 'bg-slate-100 text-slate-500'
+                                }`}
+                              >
+                                {b._matchScore}/{matchContext.activeSkills.length} tags
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-slate-500 capitalize">
+                            {(b.careerStage || '').replace(/_/g, ' ')} · NYSC:{' '}
+                            {(b.nyscStatus || '').replace(/_/g, ' ')}
+                          </p>
+                          {(b.institution || b.courseOfStudy) && (
+                            <p className="text-[11px] font-medium text-slate-700 pt-0.5">
+                              {b.institution || 'Institution not listed'}
+                              {b.courseOfStudy ? ` · ${b.courseOfStudy}` : ''}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <p className="font-bold text-slate-800">{b.city || '—'}</p>
+                          <p className="text-slate-500">{b.salaryExpectation || '—'}</p>
+                        </td>
+                        <td className="px-4 py-3.5 align-top max-w-xs space-y-1.5">
+                          <p className="font-bold text-slate-800 truncate">
+                            {b.projectTitle || b.roleInProject}
+                          </p>
+                          <div className="flex flex-wrap gap-1">
+                            {b._builderSkills.map((skill, idx) => {
+                              const isHighlighted =
+                                matchContext &&
+                                matchContext.activeSkills.some((reqSkill) =>
+                                  skillsOverlap(skill, reqSkill)
+                                );
+                              return (
+                                <span
+                                  key={idx}
+                                  className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                    isHighlighted
+                                      ? 'bg-blue-600 text-white font-bold'
+                                      : 'bg-[#F4F4F0] text-slate-600'
+                                  }`}
+                                >
+                                  {skill}
+                                </span>
+                              );
+                            })}
+                          </div>
+                          <div className="flex items-center gap-3 pt-0.5">
+                            {b.githubLink && (
+                              <a
+                                href={b.githubLink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 underline"
+                              >
+                                Primary Link <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                            {b.driveLink && (
+                              <a
+                                href={b.driveLink}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 underline"
+                              >
+                                Secondary <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top text-right">
+                          <div className="inline-flex flex-col items-end gap-1.5">
+                            {matchContext && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleAddBuilderToPack(b.id, matchContext.requestId)
+                                }
+                                disabled={alreadyInPack || packCandidates.length >= 5}
+                                className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold transition cursor-pointer ${
+                                  alreadyInPack
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                    : 'bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40'
+                                }`}
+                              >
+                                {alreadyInPack ? (
+                                  <>
+                                    <Check className="h-3 w-3" />
+                                    In Pack
+                                  </>
+                                ) : (
+                                  <>
+                                    <Plus className="h-3 w-3" />
+                                    Add to Pack
+                                  </>
+                                )}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleGenerateVerifyLink(b)}
+                              disabled={generatingFor === b.id}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-[#F4F4F0] px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:border-slate-400 cursor-pointer"
+                            >
+                              {copiedId === `builder-${b.id}` ? (
+                                <>
+                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                  Copied Verify URL
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-3.5 w-3.5" />
+                                  {generatingFor === b.id ? 'Creating...' : 'Copy Verify Link'}
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
