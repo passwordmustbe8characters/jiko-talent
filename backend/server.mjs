@@ -16,15 +16,32 @@ const PORT = process.env.PORT || 3000;
 const jikoStudents = schema.jikoStudents || schema.students;
 const allowedOrigins = new Set(
   [
-    'https://usevenn.vercel.app',
-    'https://jiko-talent.vercel.app',
     'http://localhost:5173',
-    'http://localhost:5174',
-    process.env.FRONTEND_URL,
+  'https://usevenn.xyz',
+  'https://www.usevenn.xyz',
+  'https://usevenn.vercel.app',
+  'https://jiko-talent.vercel.app',
+  ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
+  ...(process.env.ALLOWED_ORIGINS
+    ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
+    : []),
   ]
     .filter(Boolean)
     .map((url) => url.replace(/\/$/, ''))
 );
+
+const corsOptions = {
+  origin(origin, callback) {
+    // Allow non-browser requests (Postman/curl) or whitelisted origins
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`CORS blocked for origin: ${origin}`));
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+};
 
 app.use(
   cors({
