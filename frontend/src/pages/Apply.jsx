@@ -142,9 +142,45 @@ const DOMAIN_SKILL_GROUPS = {
       'Customer Onboarding',
     ],
   },
+  other: {
+    'Product & Operations': [
+      'Product Management',
+      'Project Management',
+      'Business Analysis',
+      'Operations & CRM',
+      'Notion / Linear / Jira',
+      'Technical Writing',
+    ],
+    'Tech, Cloud & Media': [
+      'Flutter / Mobile',
+      'Cybersecurity',
+      'Cloud / DevOps',
+      'Video Editing',
+      '3D / Motion',
+      'No-Code / Webflow',
+    ],
+  },
 };
 
 const QUICK_CITIES = ['Lagos', 'Abuja', 'Enugu', 'Port Harcourt', 'Ibadan', 'Remote (Nigeria)'];
+
+const RELOCATION_OPTIONS = [
+  {
+    value: 'Yes',
+    label: 'Yes — open to relocating',
+    hint: 'Willing to move to another city for the right opportunity',
+  },
+  {
+    value: 'With Support',
+    label: 'Yes — with relocation support',
+    hint: 'Open to moving if housing or a relocation stipend is provided',
+  },
+  {
+    value: 'No — Remote / Current City Only',
+    label: 'No — remote or current city only',
+    hint: 'Prefer working remotely or within my current location',
+  },
+];
 
 const TRACK_OPTIONS = [
   { value: 'frontend', label: 'Frontend Engineering', hint: 'React, Next.js, Vue, Tailwind' },
@@ -161,84 +197,243 @@ const TRACK_OPTIONS = [
 const TRACK_META = {
   frontend: {
     domain: 'engineering',
-    rolePlaceholder: 'e.g. Frontend Developer, React Engineer',
-    projectPlaceholder: 'e.g. CampusGate Web Portal',
+    targetRolePlaceholder: 'e.g. Junior Frontend Developer, React / Next.js Intern',
+    paySubtitle: 'Typical early-career Frontend pay in Nigeria runs ₦150k–₦550k/mo depending on stack depth.',
+    payBands: [
+      { value: '₦150k–₦250k/mo', label: '₦150k–₦250k / month', hint: 'Entry-level / junior frontend' },
+      { value: '₦250k–₦380k/mo', label: '₦250k–₦380k / month', hint: 'Strong React / Next.js execution' },
+      { value: '₦380k–₦550k/mo', label: '₦380k–₦550k / month', hint: 'Production TypeScript & UI systems' },
+      { value: '₦550k+/mo', label: '₦550k+ / month', hint: 'High-ownership product frontend' },
+      { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance', hint: 'Flexible for NYSC or internship' },
+    ],
+    roleQuestion: 'What was your exact role on your strongest shipped web build?',
+    rolePlaceholder: 'e.g. Frontend Developer, React / Next.js Engineer',
+    teamQuestion: 'Did you build this web app with teammates?',
+    titleLabel: 'Shipped Web App',
+    titleQuestion: 'What is the name of your strongest shipped web app or UI build?',
+    projectPlaceholder: 'e.g. CampusGate Student Portal',
     linkLabel: 'GitHub / Live Repo',
-    linkQuestion: 'Paste your GitHub repo or live project link.',
+    linkQuestion: 'Paste your GitHub repo or live frontend deployment link.',
     linkPlaceholder: 'https://github.com/username/project',
-    driveSubtitle: 'Got a deployed URL or Drive walkthrough? Drop it here. Otherwise skip.',
+    driveLabel: 'Live Demo / Walkthrough',
+    driveQuestion: 'Got a live Vercel/Netlify URL or walkthrough video? (Optional)',
+    driveSubtitle: 'Drop a deployed site link or Loom walkthrough if your primary link is a repo.',
   },
   backend: {
     domain: 'engineering',
-    rolePlaceholder: 'e.g. Backend API Engineer, Node.js Developer',
+    targetRolePlaceholder: 'e.g. Junior Backend Engineer, Node.js / Python API Developer',
+    paySubtitle: 'Typical early-career Backend pay in Nigeria runs ₦150k–₦600k/mo based on API & DB ownership.',
+    payBands: [
+      { value: '₦150k–₦250k/mo', label: '₦150k–₦250k / month', hint: 'Entry-level / junior backend' },
+      { value: '₦250k–₦400k/mo', label: '₦250k–₦400k / month', hint: 'REST APIs, auth & SQL databases' },
+      { value: '₦400k–₦600k/mo', label: '₦400k–₦600k / month', hint: 'Payments, queues, Redis & cloud deploy' },
+      { value: '₦600k+/mo', label: '₦600k+ / month', hint: 'High-throughput systems & architecture' },
+      { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance', hint: 'Flexible for NYSC or internship' },
+    ],
+    roleQuestion: 'What was your exact role on your strongest shipped backend system?',
+    rolePlaceholder: 'e.g. Backend API Engineer, Node.js / Python Developer',
+    teamQuestion: 'Did you build this backend system with teammates?',
+    titleLabel: 'Shipped API / Service',
+    titleQuestion: 'What is the name of your strongest shipped backend API or service?',
     projectPlaceholder: 'e.g. Paystack Webhook & Ledger Service',
-    linkLabel: 'GitHub / Live Repo',
+    linkLabel: 'GitHub / API Repo',
     linkQuestion: 'Paste your GitHub repo or live API documentation link.',
     linkPlaceholder: 'https://github.com/username/api-service',
-    driveSubtitle: 'Got a live endpoint URL or architecture doc? Drop it here. Otherwise skip.',
+    driveLabel: 'Live Endpoint / Architecture Doc',
+    driveQuestion: 'Got a live endpoint URL, Swagger docs, or system diagram? (Optional)',
+    driveSubtitle: 'Drop your live API base URL, Postman docs, or architecture diagram here.',
   },
   fullstack: {
     domain: 'engineering',
-    rolePlaceholder: 'e.g. Full-Stack Developer, Lead Builder',
-    projectPlaceholder: 'e.g. CampusGate Auth System',
+    targetRolePlaceholder: 'e.g. Junior Full-Stack Engineer, Product Software Developer',
+    paySubtitle: 'Typical early-career Full-Stack pay in Nigeria runs ₦180k–₦600k/mo for end-to-end builders.',
+    payBands: [
+      { value: '₦180k–₦280k/mo', label: '₦180k–₦280k / month', hint: 'Entry-level full-stack builder' },
+      { value: '₦280k–₦420k/mo', label: '₦280k–₦420k / month', hint: 'Ships frontend + backend + DB solo' },
+      { value: '₦420k–₦600k/mo', label: '₦420k–₦600k / month', hint: 'Production apps with auth & payments' },
+      { value: '₦600k+/mo', label: '₦600k+ / month', hint: 'Lead-caliber product engineer' },
+      { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance', hint: 'Flexible for NYSC or internship' },
+    ],
+    roleQuestion: 'What was your exact role on your strongest shipped product?',
+    rolePlaceholder: 'e.g. Full-Stack Developer, Lead Product Builder',
+    teamQuestion: 'Did you build this product with teammates?',
+    titleLabel: 'Shipped Product',
+    titleQuestion: 'What is the name of your strongest shipped full-stack product?',
+    projectPlaceholder: 'e.g. CampusGate Auth & Billing Platform',
     linkLabel: 'GitHub / Live Repo',
-    linkQuestion: 'Paste your GitHub repo or live project link.',
+    linkQuestion: 'Paste your GitHub repo or live product link.',
     linkPlaceholder: 'https://github.com/username/project',
-    driveSubtitle: 'Got a live demo URL or Drive walkthrough? Drop it here. Otherwise skip.',
+    driveLabel: 'Live Product URL',
+    driveQuestion: 'Got a live deployed URL or demo walkthrough? (Optional)',
+    driveSubtitle: 'If you pasted a GitHub repo above, drop the live production URL here.',
   },
   ui_ux: {
     domain: 'design',
-    rolePlaceholder: 'e.g. Product UI/UX Designer',
+    targetRolePlaceholder: 'e.g. Junior Product Designer, UI/UX Designer',
+    paySubtitle: 'Typical junior UI/UX Product Designer pay in Nigeria runs ₦120k–₦450k/mo across startups & fintechs.',
+    payBands: [
+      { value: '₦120k–₦200k/mo', label: '₦120k–₦200k / month', hint: 'Entry-level UI/UX designer' },
+      { value: '₦200k–₦320k/mo', label: '₦200k–₦320k / month', hint: 'Startup product & mobile UI flows' },
+      { value: '₦320k–₦450k/mo', label: '₦320k–₦450k / month', hint: 'Design systems, research & prototypes' },
+      { value: '₦450k+/mo', label: '₦450k+ / month', hint: 'Fintech / SaaS end-to-end product design' },
+      { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance', hint: 'Flexible for NYSC or internship' },
+    ],
+    roleQuestion: 'What was your exact role on your strongest product case study?',
+    rolePlaceholder: 'e.g. Product UI/UX Designer, Interaction Designer',
+    teamQuestion: 'Did you design this product with a team?',
+    titleLabel: 'Product Case Study',
+    titleQuestion: 'What is the name of your strongest UI/UX product case study?',
     projectPlaceholder: 'e.g. Mobile Banking Redesign & Design System',
-    linkLabel: 'Portfolio / Figma Link',
-    linkQuestion: 'Paste your strongest Figma, Behance, or portfolio link.',
+    linkLabel: 'Figma / Portfolio Link',
+    linkQuestion: 'Paste your strongest Figma file, Behance case study, or portfolio link.',
     linkPlaceholder: 'https://figma.com/file/... or behance.net/your-work',
-    driveSubtitle: 'Got an interactive prototype or Drive case study? Drop it here. Otherwise skip.',
+    driveLabel: 'Interactive Prototype / Live Site',
+    driveQuestion: 'Got a clickable Figma prototype or live shipped site? (Optional)',
+    driveSubtitle: 'Drop a prototype link or live Framer/web build so founders can click through.',
   },
   brand_design: {
     domain: 'design',
-    rolePlaceholder: 'e.g. Lead Brand & Packaging Designer',
+    targetRolePlaceholder: 'e.g. Brand Identity Designer, Visual & Graphic Designer',
+    paySubtitle: 'Typical early-career Brand & Graphic Designer pay in Nigeria runs ₦80k–₦300k/mo.',
+    payBands: [
+      { value: '₦80k–₦130k/mo', label: '₦80k–₦130k / month', hint: 'Entry-level social & graphic design' },
+      { value: '₦130k–₦200k/mo', label: '₦130k–₦200k / month', hint: 'Brand identity, print & campaign assets' },
+      { value: '₦200k–₦300k/mo', label: '₦200k–₦300k / month', hint: 'Packaging, brand systems & motion' },
+      { value: '₦300k+/mo', label: '₦300k+ / month', hint: 'Senior-caliber brand & visual lead' },
+      { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance', hint: 'Flexible for NYSC or internship' },
+    ],
+    roleQuestion: 'What was your exact role on your strongest brand or design project?',
+    rolePlaceholder: 'e.g. Lead Brand Designer, Packaging & Visual Designer',
+    teamQuestion: 'Did you create this brand project with a team?',
+    titleLabel: 'Brand / Design Project',
+    titleQuestion: 'What is the name of your strongest brand identity or design project?',
     projectPlaceholder: 'e.g. Green Pureblend Brand Identity & Packaging',
-    linkLabel: 'Portfolio / Drive Link',
-    linkQuestion: 'Paste your strongest Behance, portfolio, or Google Drive link.',
+    linkLabel: 'Behance / Portfolio Link',
+    linkQuestion: 'Paste your strongest Behance, portfolio, or Google Drive showcase link.',
     linkPlaceholder: 'https://behance.net/your-work or drive.google.com/...',
-    driveSubtitle: 'Got extra mockups, brand guidelines, or social flyers? Drop it here. Otherwise skip.',
+    driveLabel: 'Brand Guidelines / Mockups',
+    driveQuestion: 'Got extra mockups, brand guidelines, or campaign flyers? (Optional)',
+    driveSubtitle: 'Drop a Google Drive folder with high-res brand assets or social designs.',
   },
   data_bi: {
     domain: 'data_bi',
+    targetRolePlaceholder: 'e.g. Junior Data Analyst, BI & Reporting Analyst',
+    paySubtitle: 'Typical junior Data & BI Analyst pay in Nigeria runs ₦150k–₦550k/mo.',
+    payBands: [
+      { value: '₦150k–₦250k/mo', label: '₦150k–₦250k / month', hint: 'Entry-level Excel, SQL & reporting' },
+      { value: '₦250k–₦380k/mo', label: '₦250k–₦380k / month', hint: 'Power BI / Tableau dashboards & SQL' },
+      { value: '₦380k–₦550k/mo', label: '₦380k–₦550k / month', hint: 'Python analytics, ETL & product metrics' },
+      { value: '₦550k+/mo', label: '₦550k+ / month', hint: 'Fintech / commercial BI & data modeling' },
+      { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance', hint: 'Flexible for NYSC or internship' },
+    ],
+    roleQuestion: 'What was your exact role on your strongest data or BI project?',
     rolePlaceholder: 'e.g. Data Analyst, BI Dashboard Developer',
+    teamQuestion: 'Did you build this data analysis with teammates?',
+    titleLabel: 'Dashboard / Analysis',
+    titleQuestion: 'What is the name of your strongest BI dashboard or data analysis?',
     projectPlaceholder: 'e.g. Nigerian Fintech Churn & Cohort Dashboard',
     linkLabel: 'Dashboard / Notebook Link',
-    linkQuestion: 'Paste your Power BI, Tableau, Google Colab, or SQL repo link.',
+    linkQuestion: 'Paste your Power BI, Tableau Public, Google Colab, or SQL repo link.',
     linkPlaceholder: 'https://public.tableau.com/... or colab.research.google.com/...',
-    driveSubtitle: 'Got a Notion write-up, Google Sheet, or Loom walkthrough? Drop it here. Otherwise skip.',
+    driveLabel: 'Report / Walkthrough Link',
+    driveQuestion: 'Got a Notion executive summary, Google Sheet, or Loom walkthrough? (Optional)',
+    driveSubtitle: 'Drop a write-up explaining the business insights you uncovered.',
   },
   ai_ops: {
     domain: 'ai_ops',
+    targetRolePlaceholder: 'e.g. AI Automation Specialist, Applied AI / Agent Builder',
+    paySubtitle: 'Typical early-career AI Ops & Automation builder pay in Nigeria runs ₦150k–₦600k/mo.',
+    payBands: [
+      { value: '₦150k–₦250k/mo', label: '₦150k–₦250k / month', hint: 'No-code automations & prompt workflows' },
+      { value: '₦250k–₦400k/mo', label: '₦250k–₦400k / month', hint: 'n8n / Make pipelines & LLM API integrations' },
+      { value: '₦400k–₦600k/mo', label: '₦400k–₦600k / month', hint: 'RAG agents, WhatsApp/voice bots & evals' },
+      { value: '₦600k+/mo', label: '₦600k+ / month', hint: 'Production AI systems & custom agent stacks' },
+      { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance', hint: 'Flexible for NYSC or internship' },
+    ],
+    roleQuestion: 'What was your exact role on your strongest AI workflow or automation?',
     rolePlaceholder: 'e.g. AI Automation Builder, Prompt & Agent Engineer',
+    teamQuestion: 'Did you build this AI workflow with teammates?',
+    titleLabel: 'AI Workflow / Agent',
+    titleQuestion: 'What is the name of your strongest AI workflow or automation agent?',
     projectPlaceholder: 'e.g. WhatsApp Support & Invoice Automation Agent',
     linkLabel: 'Workflow / Demo Link',
     linkQuestion: 'Paste your live AI app, n8n/Make workflow, or Loom demo link.',
     linkPlaceholder: 'https://loom.com/share/... or your-agent-demo.vercel.app',
-    driveSubtitle: 'Got a system-prompt doc, Notion breakdown, or GitHub repo? Drop it here. Otherwise skip.',
+    driveLabel: 'Prompt Architecture / Repo',
+    driveQuestion: 'Got a system-prompt doc, architecture diagram, or GitHub repo? (Optional)',
+    driveSubtitle: 'Drop a Notion breakdown or repo showing how your workflow handles edge cases.',
   },
   growth: {
     domain: 'growth',
-    rolePlaceholder: 'e.g. Growth Marketer, Content & SEO Lead',
-    projectPlaceholder: 'e.g. 0-to-10k Waitlist & Organic Content Campaign',
-    linkLabel: 'Campaign / Portfolio Link',
-    linkQuestion: 'Paste your campaign case study, Notion doc, or live channel link.',
+    targetRolePlaceholder: 'e.g. Growth Marketing Associate, SEO & Content Lead',
+    paySubtitle: 'Typical early-career Growth & Content pay in Nigeria runs ₦80k–₦380k/mo based on channel ROI.',
+    payBands: [
+      { value: '₦80k–₦150k/mo', label: '₦80k–₦150k / month', hint: 'Entry-level social, content & community' },
+      { value: '₦150k–₦250k/mo', label: '₦150k–₦250k / month', hint: 'SEO, email funnels & multi-channel growth' },
+      { value: '₦250k–₦380k/mo', label: '₦250k–₦380k / month', hint: 'Paid ads (Meta/Google), CRO & launches' },
+      { value: '₦380k+/mo', label: '₦380k+ / month', hint: 'Full-funnel acquisition & revenue growth' },
+      { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance', hint: 'Flexible for NYSC or internship' },
+    ],
+    roleQuestion: 'What was your exact role on your strongest growth or content campaign?',
+    rolePlaceholder: 'e.g. Growth Marketer, Content & SEO Strategist',
+    teamQuestion: 'Did you run this campaign with a team?',
+    titleLabel: 'Growth Campaign',
+    titleQuestion: 'What is the name of your strongest growth, SEO, or content campaign?',
+    projectPlaceholder: 'e.g. 0-to-10k Waitlist & Organic Content Engine',
+    linkLabel: 'Campaign / Case Study Link',
+    linkQuestion: 'Paste your campaign teardown, Notion case study, or live channel link.',
     linkPlaceholder: 'https://notion.so/your-case-study or drive.google.com/...',
-    driveSubtitle: 'Got analytics screenshots, a Substack, or a landing page? Drop it here. Otherwise skip.',
+    driveLabel: 'Analytics / Live Channel',
+    driveQuestion: 'Got GA4/ads metrics screenshots, a Substack, or landing page? (Optional)',
+    driveSubtitle: 'Drop proof of traffic, sign-ups, or conversion numbers you drove.',
   },
   qa_support: {
     domain: 'qa_support',
+    targetRolePlaceholder: 'e.g. Junior QA Engineer, Technical Support Analyst',
+    paySubtitle: 'Typical early-career QA & Technical Support pay in Nigeria runs ₦100k–₦420k/mo.',
+    payBands: [
+      { value: '₦100k–₦180k/mo', label: '₦100k–₦180k / month', hint: 'Technical support & manual QA triage' },
+      { value: '₦180k–₦280k/mo', label: '₦180k–₦280k / month', hint: 'Structured test plans, Postman & bug logs' },
+      { value: '₦280k–₦420k/mo', label: '₦280k–₦420k / month', hint: 'Automated QA (Playwright / Cypress / CI)' },
+      { value: '₦420k+/mo', label: '₦420k+ / month', hint: 'Full-stack test automation & release QA' },
+      { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance', hint: 'Flexible for NYSC or internship' },
+    ],
+    roleQuestion: 'What was your exact role on your strongest QA or support workflow?',
     rolePlaceholder: 'e.g. QA Engineer, Technical Support Specialist',
-    projectPlaceholder: 'e.g. End-to-End Checkout QA Suite & Bug Log',
+    teamQuestion: 'Did you execute this QA or support work with a team?',
+    titleLabel: 'QA Suite / Support System',
+    titleQuestion: 'What is the name of your strongest QA test suite, bug log, or support setup?',
+    projectPlaceholder: 'e.g. Checkout E2E QA Suite & Bug Triage Log',
     linkLabel: 'Test Suite / Bug Log Link',
     linkQuestion: 'Paste your QA test plan, Notion bug report, or Playwright repo link.',
     linkPlaceholder: 'https://notion.so/qa-report or github.com/username/qa-tests',
-    driveSubtitle: 'Got a Postman collection, help-center doc, or Loom bug repro? Drop it here. Otherwise skip.',
+    driveLabel: 'Postman / Repro Video',
+    driveQuestion: 'Got a Postman collection, help-center docs, or Loom bug repro? (Optional)',
+    driveSubtitle: 'Drop a Postman API collection or screen recording of a bug reproduction.',
+  },
+  other: {
+    domain: 'other',
+    targetRolePlaceholder: 'e.g. Flutter Mobile Dev, Associate Product Manager, DevOps, Video Editor',
+    paySubtitle: 'Select the monthly pay range that best fits your desired role and experience level.',
+    payBands: [
+      { value: '₦100k–₦180k/mo', label: '₦100k–₦180k / month', hint: 'Entry-level / junior role' },
+      { value: '₦180k–₦300k/mo', label: '₦180k–₦300k / month', hint: 'Solid shipped portfolio / early-career' },
+      { value: '₦300k–₦450k/mo', label: '₦300k–₦450k / month', hint: 'High-impact specialist execution' },
+      { value: '₦450k+/mo', label: '₦450k+ / month', hint: 'Advanced ownership / technical lead' },
+      { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance', hint: 'Flexible for NYSC or internship' },
+    ],
+    roleQuestion: 'What was your exact role on your strongest work sample?',
+    rolePlaceholder: 'e.g. Flutter Developer, Associate Product Manager, Video Editor',
+    teamQuestion: 'Did you complete this project with a team?',
+    titleLabel: 'Strongest Project',
+    titleQuestion: 'What is the name of your strongest shipped project or work sample?',
+    projectPlaceholder: 'e.g. Mobile Delivery App / Product Launch PRD',
+    linkLabel: 'Primary Proof Link',
+    linkQuestion: 'Paste the link to your strongest portfolio, repo, doc, or live work.',
+    linkPlaceholder: 'https://github.com/... or notion.so/... or drive.google.com/...',
+    driveLabel: 'Supporting Link',
+    driveQuestion: 'Got a second link, demo video, or supporting folder? (Optional)',
+    driveSubtitle: 'Drop any extra proof that shows your results clearly.',
   },
 };
 
@@ -259,15 +454,7 @@ const NYSC_OPTIONS = [
   { value: 'Completed', label: 'NYSC Completed' },
   { value: 'Currently Serving', label: 'Currently Serving (Seeking PPA)' },
   { value: 'Awaiting Call-Up', label: 'Awaiting Call-Up' },
-  { value: 'Student / Not Applicable', label: 'Still in School / Exempted' },
-];
-
-const PAY_BANDS = [
-  { value: '₦100k–₦150k/mo', label: '₦100k–₦150k / month' },
-  { value: '₦150k–₦220k/mo', label: '₦150k–₦220k / month' },
-  { value: '₦220k–₦300k/mo', label: '₦220k–₦300k / month' },
-  { value: '₦300k–₦450k/mo', label: '₦300k–₦450k / month' },
-  { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance' },
+  { value: 'Exempted / Not Applicable', label: 'Exempted / Not Applicable' },
 ];
 
 const NIGERIAN_UNIVERSITIES = [
@@ -298,11 +485,13 @@ const EMPTY_FORM = {
   email: '',
   whatsappNumber: '',
   city: '',
+  willingToRelocate: '',
   careerStage: '',
   nyscStatus: '',
   institution: '',
   courseOfStudy: '',
   track: '',
+  targetRole: '',
   salaryExpectation: '',
   roleInProject: '',
   isGroupProject: '',
@@ -327,22 +516,25 @@ const SCROLL_STEP_VARIANTS = {
     y: 0,
     filter: 'blur(0px)',
   },
-  exit: (dir) => ({
-    opacity: 0,
-    y: dir > 0 ? -40 : 40,
-    filter: 'blur(4px)',
-  }),
+  exit: (dir) => {
+    return {
+      opacity: 0,
+      y: dir > 0 ? -40 : 40,
+      filter: 'blur(4px)',
+    };
+  },
 };
 
 const combineSkills = (picked, other) =>
   [...picked, ...other.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean)].join(', ');
 
 function trackLabelOf(value) {
+  if (value === 'other') return 'Custom Role';
   return TRACK_OPTIONS.find((t) => t.value === value)?.label || value;
 }
 
 function getTrackMeta(track) {
-  return TRACK_META[track] || TRACK_META.fullstack;
+  return TRACK_META[track] || TRACK_META.other;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
@@ -359,6 +551,13 @@ function validateQuestion(q, data) {
 
   if (q.type === 'skills') {
     if (!data.skills.trim()) return 'Select at least one skill or tool you personally used.';
+    return '';
+  }
+
+  if (q.type === 'track') {
+    if (!String(data.targetRole || '').trim()) {
+      return 'Tell us your desired role in the box inside the track list.';
+    }
     return '';
   }
 
@@ -389,7 +588,7 @@ function validateQuestion(q, data) {
 }
 
 function SkillPicker({ domain, picked, other, onChange, onEnter }) {
-  const activeGroups = DOMAIN_SKILL_GROUPS[domain] || DOMAIN_SKILL_GROUPS.engineering;
+  const activeGroups = DOMAIN_SKILL_GROUPS[domain] || DOMAIN_SKILL_GROUPS.other;
 
   const toggle = (skill) =>
     onChange(
@@ -503,6 +702,7 @@ export default function Apply() {
   const [searchParams] = useSearchParams();
   const teamGroupId = searchParams.get('groupId');
   const navigate = useNavigate();
+  const roleInputRef = useRef(null);
 
   const [currentStep, setCurrentStep] = useState(() => {
     const saved = localStorage.getItem(STORAGE_KEYS.step);
@@ -529,6 +729,7 @@ export default function Apply() {
   const [copiedInvite, setCopiedInvite] = useState(false);
 
   const trackMeta = getTrackMeta(formData.track);
+  const isFinalYear = formData.careerStage === 'Final-Year Student';
   const showEducationFields = EDUCATION_STAGES.has(formData.careerStage);
 
   const questions = [
@@ -555,7 +756,7 @@ export default function Apply() {
       type: 'tel',
       placeholder: '+234 803 000 0000',
       subtitle:
-        'We send your formal 10-minute review invite by email first, followed by a quick WhatsApp Business heads-up so you never miss a slot ',
+        'We send your formal 10-minute review invite by email first, followed by a quick WhatsApp Business heads-up so you never miss a slot.',
     },
     {
       id: 'city',
@@ -565,21 +766,32 @@ export default function Apply() {
       placeholder: 'Type your city or tap a quick option below',
     },
     {
+      id: 'willingToRelocate',
+      label: 'Relocation',
+      question: 'Are you willing to relocate for jobs?',
+      type: 'cards',
+      options: RELOCATION_OPTIONS,
+      subtitle: 'Helps us match you accurately to onsite, hybrid, and remote roles.',
+    },
+    {
       id: 'careerStage',
       label: 'Career Stage',
       question: 'Which best describes where you are right now?',
       type: 'cards',
       options: CAREER_STAGES,
     },
-    {
+  ];
+
+  if (!isFinalYear) {
+    questions.push({
       id: 'nyscStatus',
       label: 'NYSC Status',
       question: "What's your NYSC status?",
       type: 'cards',
       options: NYSC_OPTIONS,
       subtitle: 'Helps us match you to NYSC PPA roles as well as full-time junior hires.',
-    },
-  ];
+    });
+  }
 
   if (showEducationFields) {
     questions.push(
@@ -608,23 +820,24 @@ export default function Apply() {
   questions.push(
     {
       id: 'track',
-      label: 'Primary Track',
+      label: 'Primary Track & Desired Role',
       question: 'Which track are you strongest in?',
-      type: 'cards',
-      options: TRACK_OPTIONS,
+      type: 'track',
+      subtitle:
+        'Select your track below—or go straight to "Tell us your desired role" if yours isn\'t listed—and type the exact role you want to be hired as.',
     },
     {
       id: 'salaryExpectation',
       label: 'Monthly Pay',
       question: "What's your target monthly pay band?",
       type: 'cards',
-      options: PAY_BANDS,
-      subtitle: 'We only route you to startups and agencies whose budget fits your range.',
+      options: trackMeta.payBands,
+      subtitle: trackMeta.paySubtitle,
     },
     {
       id: 'roleInProject',
-      label: 'Project Role',
-      question: 'What was your exact role on your strongest shipped project?',
+      label: 'Your Role',
+      question: trackMeta.roleQuestion,
       type: 'text',
       placeholder: trackMeta.rolePlaceholder,
     }
@@ -634,8 +847,8 @@ export default function Apply() {
     questions.push(
       {
         id: 'isGroupProject',
-        label: 'Team Project',
-        question: 'Did you build this project with teammates?',
+        label: 'Teamwork',
+        question: trackMeta.teamQuestion,
         type: 'cards',
         options: [
           {
@@ -643,13 +856,13 @@ export default function Apply() {
             label: 'Yes — team project',
             hint: "You'll get an invite link so teammates skip re-uploading links",
           },
-          { value: 'No', label: 'No — solo build', hint: 'Built independently from start to finish' },
+          { value: 'No', label: 'No — solo work', hint: 'Executed independently from start to finish' },
         ],
       },
       {
         id: 'projectTitle',
-        label: 'Project Name',
-        question: 'What is the name of your strongest shipped project?',
+        label: trackMeta.titleLabel,
+        question: trackMeta.titleQuestion,
         type: 'text',
         placeholder: trackMeta.projectPlaceholder,
       },
@@ -664,8 +877,8 @@ export default function Apply() {
       },
       {
         id: 'driveLink',
-        label: 'Secondary Link',
-        question: 'Got a live demo URL or supporting case study? (Optional)',
+        label: trackMeta.driveLabel,
+        question: trackMeta.driveQuestion,
         type: 'url',
         optional: true,
         placeholder: 'https://your-live-demo.com or drive.google.com/...',
@@ -704,15 +917,32 @@ export default function Apply() {
   const updateField = (fieldId, value) => {
     setFieldError('');
     setFormData((prev) => {
+      if (fieldId === 'careerStage') {
+        const nextIsFinalYear = value === 'Final-Year Student';
+        return {
+          ...prev,
+          careerStage: value,
+          nyscStatus: nextIsFinalYear ? 'No' : prev.nyscStatus === 'No' ? '' : prev.nyscStatus,
+        };
+      }
       if (fieldId === 'track') {
-        const nextDomain = getTrackMeta(value).domain;
-        const allowed = new Set(Object.values(DOMAIN_SKILL_GROUPS[nextDomain] || {}).flat());
+        const nextMeta = getTrackMeta(value);
+        const allowed = new Set(Object.values(DOMAIN_SKILL_GROUPS[nextMeta.domain] || {}).flat());
         const filteredPicked = prev.skillsPicked.filter((s) => allowed.has(s));
+        const validPay = nextMeta.payBands.some((b) => b.value === prev.salaryExpectation);
         return {
           ...prev,
           track: value,
+          salaryExpectation: validPay ? prev.salaryExpectation : '',
           skillsPicked: filteredPicked,
           skills: combineSkills(filteredPicked, prev.skillsOther),
+        };
+      }
+      if (fieldId === 'targetRole') {
+        return {
+          ...prev,
+          targetRole: value,
+          track: prev.track || (value.trim() ? 'other' : ''),
         };
       }
       return { ...prev, [fieldId]: value };
@@ -722,6 +952,7 @@ export default function Apply() {
   const isAnswered = (q) => {
     if (q.optional) return true;
     if (q.type === 'skills') return formData.skills.trim().length > 0;
+    if (q.type === 'track') return formData.targetRole.trim().length > 0;
     return String(formData[q.id] || '').trim().length > 0;
   };
 
@@ -796,6 +1027,8 @@ export default function Apply() {
     try {
       const payload = {
         ...formData,
+        track: formData.track || 'other',
+        nyscStatus: isFinalYear ? 'No' : formData.nyscStatus,
         institution: showEducationFields ? formData.institution : '',
         courseOfStudy: showEducationFields ? formData.courseOfStudy : '',
         githubLink: normalizeUrl(formData.githubLink),
@@ -879,7 +1112,7 @@ export default function Apply() {
                   <span>Invite your project teammates</span>
                 </div>
                 <p className="text-xs text-venn-muted leading-relaxed">
-                  Share this link with teammates who built this project with you. They won&apos;t
+                  Share this link with teammates who worked on this project with you. They won&apos;t
                   need to re-enter the project title or links.
                 </p>
                 <div className="flex items-center gap-2 bg-venn-surface p-2.5 rounded-lg border border-venn-border">
@@ -968,7 +1201,11 @@ export default function Apply() {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4 items-start">
                 {questions.map((q, idx) => {
                   const displayVal =
-                    q.id === 'track' ? trackLabelOf(formData[q.id]) : formData[q.id];
+                    q.id === 'track'
+                      ? [trackLabelOf(formData.track || 'other'), formData.targetRole]
+                          .filter(Boolean)
+                          .join(' · ')
+                      : formData[q.id];
                   const isSkills = q.type === 'skills';
                   const isLastRegular = idx === questions.length - 2;
                   const isEditing = editingField === q.id;
@@ -1091,6 +1328,34 @@ export default function Apply() {
                                 >
                                   Done Editing Skills
                                 </button>
+                              </div>
+                            ) : q.type === 'track' ? (
+                              <div className="space-y-2.5 pt-1">
+                                <select
+                                  value={formData.track || 'other'}
+                                  onChange={(e) => updateField('track', e.target.value)}
+                                  className="w-full rounded-lg border border-venn-border bg-venn-surface px-2.5 py-2 text-xs font-semibold text-venn-ink outline-none focus:border-venn-cobalt"
+                                >
+                                  {TRACK_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                  <option value="other">Other / Custom Role</option>
+                                </select>
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={formData.targetRole || ''}
+                                  onChange={(e) => updateField('targetRole', e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === 'Escape') {
+                                      setEditingField(null);
+                                    }
+                                  }}
+                                  placeholder="Tell us your desired role..."
+                                  className="w-full text-sm bg-transparent border-b-2 border-venn-cobalt focus:outline-none py-1 text-venn-ink"
+                                />
                               </div>
                             ) : q.type === 'cards' ? (
                               <div className="flex flex-col gap-1.5 pt-1">
@@ -1298,7 +1563,91 @@ export default function Apply() {
               )}
 
               <div className="mt-8">
-                {currentQ.type === 'cards' ? (
+                {currentQ.type === 'track' ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {TRACK_OPTIONS.map((opt) => {
+                      const selected = formData.track === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => {
+                            updateField('track', opt.value);
+                            setTimeout(() => roleInputRef.current?.focus(), 60);
+                          }}
+                          className={`text-left p-4 rounded-xl border transition active:scale-[0.985] cursor-pointer ${
+                            selected
+                              ? 'border-venn-cobalt bg-venn-cobalt-tint/70 shadow-[0_8px_24px_-12px_rgba(0,71,255,0.3)]'
+                              : 'border-venn-border bg-venn-surface hover:border-venn-ink/40'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`font-display font-semibold text-sm ${
+                                selected ? 'text-venn-cobalt' : 'text-venn-ink'
+                              }`}
+                            >
+                              {opt.label}
+                            </span>
+                            {selected && <Check className="w-4 h-4 text-venn-cobalt shrink-0" />}
+                          </div>
+                          <p className="mt-1 text-xs text-venn-muted leading-snug">{opt.hint}</p>
+                        </button>
+                      );
+                    })}
+
+                    {/* 10th Box Inside the Primary Track Grid: Tell us your desired role */}
+                    <div
+                      onClick={() => roleInputRef.current?.focus()}
+                      className={`sm:col-span-2 lg:col-span-3 text-left p-4 rounded-xl border transition cursor-text ${
+                        formData.track === 'other' || formData.targetRole.trim()
+                          ? 'border-venn-cobalt bg-venn-cobalt-tint/60 shadow-[0_8px_24px_-12px_rgba(0,71,255,0.22)]'
+                          : 'border-venn-border bg-venn-surface hover:border-venn-ink/40'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label
+                          htmlFor="desired-role-input"
+                          className={`font-display font-semibold text-sm ${
+                            formData.track === 'other' || formData.targetRole.trim()
+                              ? 'text-venn-cobalt'
+                              : 'text-venn-ink'
+                          }`}
+                        >
+                          Tell us your desired role *
+                        </label>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            updateField('track', 'other');
+                            roleInputRef.current?.focus();
+                          }}
+                          className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition cursor-pointer ${
+                            formData.track === 'other'
+                              ? 'border-venn-cobalt bg-venn-cobalt text-white'
+                              : 'border-venn-border bg-venn-canvas text-venn-muted hover:text-venn-ink'
+                          }`}
+                        >
+                          {formData.track === 'other' ? 'Custom Track Active' : 'Not listed above?'}
+                        </button>
+                      </div>
+                      <p className="mt-1 text-xs text-venn-muted leading-snug">
+                        What exact role are you looking to be hired as?
+                      </p>
+                      <input
+                        id="desired-role-input"
+                        ref={roleInputRef}
+                        type="text"
+                        value={formData.targetRole}
+                        onChange={(e) => updateField('targetRole', e.target.value)}
+                        onKeyDown={handleKeyDown}
+                        placeholder={trackMeta.targetRolePlaceholder}
+                        className="mt-2.5 w-full text-sm sm:text-base bg-transparent border-b-2 border-venn-border py-1.5 focus:outline-none focus:border-venn-cobalt transition-colors text-venn-ink placeholder:text-venn-muted/50"
+                      />
+                    </div>
+                  </div>
+                ) : currentQ.type === 'cards' ? (
                   <div
                     className={`grid grid-cols-1 gap-3 ${
                       currentQ.options.length > 6 ? 'sm:grid-cols-2 lg:grid-cols-3' : 'sm:grid-cols-2'

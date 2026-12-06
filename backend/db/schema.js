@@ -31,6 +31,8 @@ export const students = pgTable('jiko_students', {
   careerStage: varchar('career_stage', { length: 40 }).default('fresh_grad').notNull(),
   // 'final_year' | 'awaiting_nysc' | 'serving_nysc' | 'fresh_grad' | 'self_taught'
   nyscStatus: varchar('nysc_status', { length: 40 }).default('not_applicable').notNull(),
+ targetRole: text('target_role'),
+willingToRelocate: text('willing_to_relocate'),
   // 'awaiting' | 'serving' | 'completed' | 'exempt' | 'not_applicable'
   track: varchar('track', { length: 60 }), // 'frontend' | 'backend' | 'fullstack' | 'ui_ux' | 'brand_design'
   city: varchar('city', { length: 100 }), // e.g. 'Lagos', 'Enugu', 'Abuja'

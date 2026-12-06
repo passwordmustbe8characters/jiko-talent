@@ -29,6 +29,7 @@ const TRACK_LABELS = {
   data_bi: 'Data & BI',
   ai_ops: 'AI Ops',
   growth: 'Growth',
+  other: 'Custom Role',
   qa_support: 'QA & Tech Support',
   unspecified: 'Other',
 };
@@ -292,7 +293,7 @@ export default function VennCommandCenter() {
         uid: `${Date.now()}_${b.id}`,
         studentId: b.id,
         name: b.name || '',
-        headline: b.roleInProject || TRACK_LABELS[b.track] || '',
+        headline: b.targetRole || b.roleInProject || TRACK_LABELS[b.track] || '',
         city: b.city || '',
         nyscStatus: b.nyscStatus || '',
         salaryExpectation: b.salaryExpectation || '',
@@ -443,7 +444,7 @@ export default function VennCommandCenter() {
 
       if (search.trim()) {
         const q = search.toLowerCase();
-        const hay = `${b.name} ${b.email} ${b.city || ''} ${b.institution || ''} ${b.courseOfStudy || ''} ${b.skills || ''} ${b.roleInProject || ''}`.toLowerCase();
+        const hay = `${b.name} ${b.email} ${b.city || ''} ${b.willingToRelocate || ''} ${b.targetRole || ''} ${b.institution || ''} ${b.courseOfStudy || ''} ${b.skills || ''} ${b.roleInProject || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
@@ -704,7 +705,7 @@ export default function VennCommandCenter() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name, company, skills, city..."
+                placeholder="Search name, role, skills, city..."
                 className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs outline-none focus:border-slate-400"
               />
             </div>
@@ -1001,6 +1002,11 @@ export default function VennCommandCenter() {
                               </span>
                             )}
                           </div>
+                          {b.targetRole && (
+                            <p className="text-[11px] font-bold text-slate-800">
+                              Desired: {b.targetRole}
+                            </p>
+                          )}
                           <p className="text-slate-500 capitalize">
                             {(b.careerStage || '').replace(/_/g, ' ')} · NYSC:{' '}
                             {(b.nyscStatus || '').replace(/_/g, ' ')}
@@ -1012,9 +1018,14 @@ export default function VennCommandCenter() {
                             </p>
                           )}
                         </td>
-                        <td className="px-4 py-3.5 align-top">
+                        <td className="px-4 py-3.5 align-top space-y-0.5">
                           <p className="font-bold text-slate-800">{b.city || '—'}</p>
                           <p className="text-slate-500">{b.salaryExpectation || '—'}</p>
+                          {b.willingToRelocate && (
+                            <p className="text-[11px] font-medium text-slate-600">
+                              Relocate: {b.willingToRelocate}
+                            </p>
+                          )}
                         </td>
                         <td className="px-4 py-3.5 align-top max-w-xs space-y-1.5">
                           <p className="font-bold text-slate-800 truncate">
@@ -1274,8 +1285,8 @@ export default function VennCommandCenter() {
                   </option>
                   {data.builders.map((b) => (
                     <option key={b.id} value={b.id}>
-                      {b.name} — {TRACK_LABELS[b.track] || b.track} ({b.city || 'Nigeria'} ·{' '}
-                      {b.salaryExpectation || 'Open'})
+                      {b.name} — {b.targetRole || TRACK_LABELS[b.track] || b.track} (
+                      {b.city || 'Nigeria'} · {b.salaryExpectation || 'Open'})
                     </option>
                   ))}
                 </select>
