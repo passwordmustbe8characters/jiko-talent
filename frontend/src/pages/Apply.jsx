@@ -1099,7 +1099,7 @@ export default function Apply() {
     String(formData[currentQ.id] || '').trim().length > 0 &&
     !validateQuestion(currentQ, formData);
 
-  if (submitState === 'success') {
+ if (submitState === 'success') {
     return (
       <div className="min-h-screen bg-venn-canvas text-venn-ink flex flex-col selection:bg-venn-cobalt selection:text-white">
         <ApplyHeader teamGroupId={teamGroupId} />
@@ -1157,6 +1157,26 @@ export default function Apply() {
                 </div>
               </div>
             )}
+
+            {/* Follow Venn on X */}
+            <div className="p-4 rounded-xl bg-venn-canvas border border-venn-border text-left flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div className="space-y-0.5">
+                <p className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-cobalt">
+                  Stay in the Loop
+                </p>
+                <p className="text-xs text-venn-muted leading-relaxed">
+                  Follow Venn on X for new role drops and hiring alerts.
+                </p>
+              </div>
+              <a
+                href="https://x.com/usevenn_xyz"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-venn-border bg-venn-surface text-xs font-semibold text-venn-ink hover:border-venn-cobalt hover:text-venn-cobalt shrink-0 transition"
+              >
+                Follow @usevenn_xyz ↗
+              </a>
+            </div>
 
             <button
               type="button"
