@@ -507,6 +507,15 @@ export default function VennCommandCenter() {
     };
   }, [data]);
 
+const buildersBySource = useMemo(() => {
+  const counts = {};
+  (data?.builders || []).forEach((b) => {
+    const src = String(b.referralSource || 'Direct').trim() || 'Direct';
+    counts[src] = (counts[src] || 0) + 1;
+  });
+  return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+}, [data]);
+
   const filteredRequests = useMemo(() => {
     if (!data?.requests) return [];
     return data.requests.filter((r) => {
@@ -885,6 +894,20 @@ export default function VennCommandCenter() {
             </div>
           )}
         </div>
+      
+      {buildersBySource.length > 0 && (
+  <div className="mt-3 border-t border-slate-100 pt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+      Sources:
+    </span>
+    {buildersBySource.map(([source, count]) => (
+      <span key={source} className="rounded-lg bg-[#F4F4F0] px-2 py-1">
+        {source}: <strong className="text-slate-800">{count}</strong>
+      </span>
+    ))}
+  </div>
+)}
+      
       </div>
 
       {/* Sub-Tabs & Filter Bar */}

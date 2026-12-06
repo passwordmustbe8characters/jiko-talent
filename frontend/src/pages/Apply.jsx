@@ -457,6 +457,15 @@ const NYSC_OPTIONS = [
   { value: 'Exempted / Not Applicable', label: 'Exempted / Not Applicable' },
 ];
 
+const REFERRAL_OPTIONS = [
+  { value: 'WhatsApp Group', label: 'WhatsApp Group', hint: 'Tech, campus, or NYSC community' },
+  { value: 'WhatsApp Status', label: 'WhatsApp Status', hint: 'Saw the flyer on someone’s status' },
+  { value: 'Friend / Referral', label: 'Friend or Teammate', hint: 'Someone sent me the link directly' },
+  { value: 'X / LinkedIn', label: 'X (Twitter) or LinkedIn', hint: 'Found Venn on social media' },
+  { value: 'Campus Flyer / QR', label: 'Campus Flyer / QR Code', hint: 'Scanned a poster or digital flyer' },
+  { value: 'Other', label: 'Other', hint: 'Search, Telegram, or somewhere else' },
+];
+
 const NIGERIAN_UNIVERSITIES = [
   'University of Nigeria, Nsukka (UNN)',
   'University of Lagos (UNILAG)',
@@ -486,6 +495,7 @@ const EMPTY_FORM = {
   whatsappNumber: '',
   city: '',
   willingToRelocate: '',
+  referralSource: '',
   careerStage: '',
   nyscStatus: '',
   institution: '',
@@ -701,6 +711,7 @@ function ApplyHeader({ teamGroupId }) {
 export default function Apply() {
   const [searchParams] = useSearchParams();
   const teamGroupId = searchParams.get('groupId');
+  const urlSource = (searchParams.get('src') || searchParams.get('ref') || '').trim();
   const navigate = useNavigate();
   const roleInputRef = useRef(null);
 
@@ -895,6 +906,17 @@ export default function Apply() {
     subtitle: 'Tap everything you can comfortably defend live on a call.',
   });
 
+  if (!urlSource) {
+  questions.push({
+    id: 'referralSource',
+    label: 'Discovery',
+    question: 'How did you find Venn?',
+    type: 'cards',
+    options: REFERRAL_OPTIONS,
+    subtitle: 'Helps us know which communities are bringing the strongest builders.',
+  });
+}
+
   const safeStep = Math.min(currentStep, questions.length - 1);
   const currentQ = questions[safeStep];
 
@@ -1029,6 +1051,7 @@ export default function Apply() {
         ...formData,
         track: formData.track || 'other',
         nyscStatus: isFinalYear ? 'No' : formData.nyscStatus,
+        referralSource: urlSource || formData.referralSource || 'Direct',
         institution: showEducationFields ? formData.institution : '',
         courseOfStudy: showEducationFields ? formData.courseOfStudy : '',
         githubLink: normalizeUrl(formData.githubLink),

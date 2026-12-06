@@ -21,6 +21,7 @@ export const students = pgTable('jiko_students', {
   whatsappNumber: varchar('whatsapp_number', { length: 20 }).notNull(),
   pipelineStatus: text('pipeline_status').default('signed_up'),
 hiredCompany: text('hired_company'),
+referralSource: text('referral_source').default('Direct'),
   projectTitle: varchar('project_title', { length: 255 }),
   roleInProject: varchar('role_in_project', { length: 255 }).notNull(),
   isGroupProject: varchar('is_group_project', { length: 10 }),
