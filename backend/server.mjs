@@ -63,6 +63,8 @@ app.post('/api/apply', async (req, res) => {
       isGroupProject,
       groupId,
       githubLink,
+      targetRole,
+  willingToRelocate,
       driveLink,
       skills,
       careerStage,

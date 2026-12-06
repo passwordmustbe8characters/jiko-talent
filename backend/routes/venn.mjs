@@ -589,4 +589,40 @@ vennAdminRouter.post('/packs', async (req, res) => {
   }
 });
 
+const VALID_BUILDER_STAGES = new Set(['signed_up', 'matched', 'interviewed', 'hired']);
+
+// 5. Update a builder's pipeline stage (signed_up -> matched -> interviewed -> hired)
+vennAdminRouter.patch('/builders/:id/stage', async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const { pipelineStatus, hiredCompany } = req.body || {};
+
+    if (!id || !VALID_BUILDER_STAGES.has(pipelineStatus)) {
+      return res.status(400).json({ error: 'Invalid builder ID or pipeline stage.' });
+    }
+
+    const updatePayload = {
+      pipelineStatus,
+      ...(hiredCompany !== undefined
+        ? { hiredCompany: String(hiredCompany || '').trim() || null }
+        : {}),
+    };
+
+    const [updated] = await db
+      .update(jikoStudents)
+      .set(updatePayload)
+      .where(eq(jikoStudents.id, id))
+      .returning();
+
+    if (!updated) {
+      return res.status(404).json({ error: 'Builder not found.' });
+    }
+
+    return res.json({ success: true, builder: updated });
+  } catch (err) {
+    console.error('Error updating builder stage:', err);
+    return res.status(500).json({ error: 'Could not update builder stage.' });
+  }
+});
+
 export default router;

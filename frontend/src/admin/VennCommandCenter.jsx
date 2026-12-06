@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  Award,
   Briefcase,
+  Building2,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   ExternalLink,
   Filter,
@@ -14,8 +18,10 @@ import {
   ShieldCheck,
   Tag,
   Trash2,
+  UserCheck,
   UserPlus,
   Users,
+  Video,
   X,
 } from 'lucide-react';
 import { api } from './api';
@@ -46,6 +52,20 @@ const STATUS_STYLES = {
   confirmed: 'bg-blue-50 text-blue-800 border-blue-200',
   paid: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   delivered: 'bg-purple-50 text-purple-800 border-purple-200',
+};
+
+const BUILDER_STAGE_STYLES = {
+  signed_up: 'bg-slate-50 text-slate-700 border-slate-200',
+  matched: 'bg-blue-50 text-blue-700 border-blue-200',
+  interviewed: 'bg-amber-50 text-amber-800 border-amber-200',
+  hired: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+};
+
+const STAGE_ORDER = {
+  signed_up: 0,
+  matched: 1,
+  interviewed: 2,
+  hired: 3,
 };
 
 function parseSkillTags(raw) {
@@ -112,9 +132,16 @@ export default function VennCommandCenter() {
   const [activeTab, setActiveTab] = useState('requests'); // 'requests' | 'builders' | 'packs' | 'verifications'
   const [trackFilter, setTrackFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [stageFilter, setStageFilter] = useState('all');
   const [search, setSearch] = useState('');
   const [copiedId, setCopiedId] = useState(null);
   const [generatingFor, setGeneratingFor] = useState(null);
+  const [updatingStageId, setUpdatingStageId] = useState(null);
+
+  // Horizontal KPI Rail Scroll State
+  const kpiRailRef = useRef(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(true);
 
   // Tag-Based Shortlist Matching State
   const [matchContext, setMatchContext] = useState(null);
@@ -133,6 +160,25 @@ export default function VennCommandCenter() {
   const [builderPickerId, setBuilderPickerId] = useState('');
   const [publishingPack, setPublishingPack] = useState(false);
   const [publishedPackUrl, setPublishedPackUrl] = useState('');
+
+  const updateRailArrows = useCallback(() => {
+    const el = kpiRailRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 6);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 6);
+  }, []);
+
+  const scrollKpiRail = (dir) => {
+    const el = kpiRailRef.current;
+    if (!el) return;
+    el.scrollBy({ left: dir * 280, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    updateRailArrows();
+    window.addEventListener('resize', updateRailArrows);
+    return () => window.removeEventListener('resize', updateRailArrows);
+  }, [data, updateRailArrows]);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -203,6 +249,45 @@ export default function VennCommandCenter() {
     }
   };
 
+  const handleBuilderStageChange = async (builder, nextStage) => {
+    let hiredCompany = builder.hiredCompany || '';
+
+    if (nextStage === 'hired') {
+      const entered = window.prompt(
+        `Which company hired ${builder.name}? (Optional — press OK to skip)`,
+        hiredCompany
+      );
+      if (entered === null) return; // Admin cancelled
+      hiredCompany = entered.trim();
+    } else if (builder.pipelineStatus === 'hired') {
+      hiredCompany = '';
+    }
+
+    setUpdatingStageId(builder.id);
+    try {
+      await api(`/venn/builders/${builder.id}/stage`, {
+        method: 'PATCH',
+        body: { pipelineStatus: nextStage, hiredCompany },
+      });
+
+      setData((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          builders: prev.builders.map((b) =>
+            b.id === builder.id
+              ? { ...b, pipelineStatus: nextStage, hiredCompany: hiredCompany || null }
+              : b
+          ),
+        };
+      });
+    } catch (err) {
+      alert(err.message || 'Could not update builder stage.');
+    } finally {
+      setUpdatingStageId(null);
+    }
+  };
+
   const handleGenerateVerifyLink = async (builder) => {
     setGeneratingFor(builder.id);
     try {
@@ -228,6 +313,7 @@ export default function VennCommandCenter() {
     const skillTags = parseSkillTags(req.mustHaveSkills);
 
     setTrackFilter('all');
+    setStageFilter('all');
     setSearch('');
     setMatchContext({
       requestId: req.id,
@@ -387,6 +473,40 @@ export default function VennCommandCenter() {
     }
   };
 
+  const funnelMetrics = useMemo(() => {
+    const builders = data?.builders || [];
+    const requests = data?.requests || [];
+    const packs = data?.packs || [];
+
+    const stageRank = (b) => STAGE_ORDER[b.pipelineStatus || 'signed_up'] ?? 0;
+
+    const totalSignups = builders.length;
+    const matchedCount = builders.filter((b) => stageRank(b) >= 1).length;
+    const interviewedCount = builders.filter((b) => stageRank(b) >= 2).length;
+    const hiredCount = builders.filter((b) => stageRank(b) >= 3).length;
+
+    const servicedClientsSet = new Set();
+    packs.forEach((p) => {
+      const name = String(p.companyName || '').trim().toLowerCase();
+      if (name) servicedClientsSet.add(name);
+    });
+    requests.forEach((r) => {
+      if (r.status === 'delivered' || r.status === 'paid') {
+        const name = String(r.companyName || '').trim().toLowerCase();
+        if (name) servicedClientsSet.add(name);
+      }
+    });
+
+    return {
+      totalSignups,
+      matchedCount,
+      interviewedCount,
+      packsProduced: packs.length,
+      clientsServiced: servicedClientsSet.size,
+      hiredCount,
+    };
+  }, [data]);
+
   const filteredRequests = useMemo(() => {
     if (!data?.requests) return [];
     return data.requests.filter((r) => {
@@ -424,6 +544,11 @@ export default function VennCommandCenter() {
 
     const filtered = enriched.filter((b) => {
       const bTrack = (b.track || '').toLowerCase();
+      const bStage = b.pipelineStatus || 'signed_up';
+
+      if (stageFilter !== 'all' && bStage !== stageFilter) {
+        return false;
+      }
 
       if (matchContext) {
         if (matchContext.enforceTrack && matchContext.track) {
@@ -444,7 +569,7 @@ export default function VennCommandCenter() {
 
       if (search.trim()) {
         const q = search.toLowerCase();
-        const hay = `${b.name} ${b.email} ${b.city || ''} ${b.willingToRelocate || ''} ${b.targetRole || ''} ${b.institution || ''} ${b.courseOfStudy || ''} ${b.skills || ''} ${b.roleInProject || ''}`.toLowerCase();
+        const hay = `${b.name} ${b.email} ${b.city || ''} ${b.willingToRelocate || ''} ${b.targetRole || ''} ${b.hiredCompany || ''} ${b.institution || ''} ${b.courseOfStudy || ''} ${b.skills || ''} ${b.roleInProject || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
@@ -461,7 +586,7 @@ export default function VennCommandCenter() {
     }
 
     return filtered;
-  }, [data, matchContext, trackFilter, search]);
+  }, [data, matchContext, trackFilter, stageFilter, search]);
 
   if (loading && !data) {
     return (
@@ -487,6 +612,99 @@ export default function VennCommandCenter() {
 
   const { stats, breakdowns, verifications } = data;
 
+  const kpiCards = [
+    {
+      id: 'signups',
+      label: 'Builder Sign-ups',
+      value: funnelMetrics.totalSignups,
+      sub: `${stats.verifiedBuilders} verified profiles`,
+      icon: Users,
+      accent: 'text-slate-900',
+      onClick: () => {
+        setMatchContext(null);
+        setStageFilter('all');
+        setActiveTab('builders');
+      },
+    },
+    {
+      id: 'matched',
+      label: 'Matched Candidates',
+      value: funnelMetrics.matchedCount,
+      sub: 'Shortlisted against client briefs',
+      icon: UserCheck,
+      accent: 'text-blue-700',
+      onClick: () => {
+        setMatchContext(null);
+        setStageFilter('matched');
+        setActiveTab('builders');
+      },
+    },
+    {
+      id: 'interviewed',
+      label: 'Interviewed by Us',
+      value: funnelMetrics.interviewedCount,
+      sub: 'Passed 10-min live walkthrough',
+      icon: Video,
+      accent: 'text-amber-700',
+      onClick: () => {
+        setMatchContext(null);
+        setStageFilter('interviewed');
+        setActiveTab('builders');
+      },
+    },
+    {
+      id: 'packs',
+      label: 'Decision Packs Produced',
+      value: funnelMetrics.packsProduced,
+      sub: `${stats.totalConnections} founder connect clicks`,
+      icon: Layers,
+      accent: 'text-slate-900',
+      onClick: () => setActiveTab('packs'),
+    },
+    {
+      id: 'clients',
+      label: 'Clients Serviced',
+      value: funnelMetrics.clientsServiced,
+      sub: `${stats.totalRequests} total shortlist requests`,
+      icon: Building2,
+      accent: 'text-indigo-700',
+      onClick: () => setActiveTab('requests'),
+    },
+    {
+      id: 'hired',
+      label: 'Students Hired',
+      value: funnelMetrics.hiredCount,
+      sub: 'Placed with hiring teams',
+      icon: Award,
+      accent: 'text-emerald-700',
+      onClick: () => {
+        setMatchContext(null);
+        setStageFilter('hired');
+        setActiveTab('builders');
+      },
+    },
+    {
+      id: 'requests',
+      label: 'Shortlist Requests',
+      value: stats.totalRequests,
+      sub: `${stats.newRequests} new awaiting review`,
+      subClass: stats.newRequests > 0 ? 'font-bold text-amber-700' : 'text-slate-500',
+      icon: Briefcase,
+      accent: 'text-slate-900',
+      onClick: () => setActiveTab('requests'),
+    },
+    {
+      id: 'verifications',
+      label: 'Zero-Storage Checks',
+      value: verifications.filter((v) => v.status === 'verified').length,
+      suffix: `/${verifications.length}`,
+      sub: 'SHA-256 RAM verified',
+      icon: ShieldCheck,
+      accent: 'text-slate-900',
+      onClick: () => setActiveTab('verifications'),
+    },
+  ];
+
   return (
     <div className="space-y-6">
       {/* Header Row */}
@@ -496,7 +714,7 @@ export default function VennCommandCenter() {
             Venn Command Center
           </h1>
           <p className="text-xs text-slate-500">
-            Monitor builder sign-ups, category distribution, shortlist requests &amp; Decision Packs
+            Monitor sign-ups, matched &amp; interviewed builders, Decision Packs, clients serviced &amp; hires
           </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -518,57 +736,75 @@ export default function VennCommandCenter() {
         </div>
       </div>
 
-      {/* Top KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold">Builder Sign-ups</span>
-            <Users className="h-4 w-4" />
+      {/* Horizontal Scroll KPI Rail (Clipped Viewport — Off-screen Cards Stay Hidden Until Scrolled) */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            Pipeline Metrics · Scroll horizontally ({kpiCards.length} cards)
+          </span>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => scrollKpiRail(-1)}
+              disabled={!canScrollLeft}
+              aria-label="Scroll metrics left"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-400 disabled:opacity-30 cursor-pointer disabled:cursor-default transition"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollKpiRail(1)}
+              disabled={!canScrollRight}
+              aria-label="Scroll metrics right"
+              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-400 disabled:opacity-30 cursor-pointer disabled:cursor-default transition"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
           </div>
-          <p className="mt-2 font-bold text-2xl text-slate-900 tabular-nums font-['Sora',_sans-serif]">
-            {stats.totalBuilders}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
-            {stats.verifiedBuilders} verified profiles
-          </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold">Shortlist Requests</span>
-            <Briefcase className="h-4 w-4" />
+        <div className="relative overflow-hidden rounded-2xl">
+          <div
+            ref={kpiRailRef}
+            onScroll={updateRailArrows}
+            className="flex gap-3 sm:gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {kpiCards.map((card) => {
+              const Icon = card.icon;
+              return (
+                <button
+                  key={card.id}
+                  type="button"
+                  onClick={card.onClick}
+                  className="shrink-0 w-[225px] sm:w-[250px] snap-start rounded-2xl border border-slate-200 bg-white p-4 text-left hover:border-blue-400 hover:shadow-sm transition cursor-pointer"
+                >
+                  <div className="flex items-center justify-between text-slate-500">
+                    <span className="text-xs font-bold truncate pr-2">{card.label}</span>
+                    <Icon className="h-4 w-4 shrink-0" />
+                  </div>
+                  <p
+                    className={`mt-2 font-bold text-2xl tabular-nums font-['Sora',_sans-serif] ${card.accent}`}
+                  >
+                    {card.value}
+                    {card.suffix && (
+                      <span className="text-sm font-normal text-slate-400">{card.suffix}</span>
+                    )}
+                  </p>
+                  <p className={`mt-0.5 text-[11px] truncate ${card.subClass || 'text-slate-500'}`}>
+                    {card.sub}
+                  </p>
+                </button>
+              );
+            })}
           </div>
-          <p className="mt-2 font-bold text-2xl text-slate-900 tabular-nums font-['Sora',_sans-serif]">
-            {stats.totalRequests}
-          </p>
-          <p className="mt-0.5 text-[11px] font-bold text-amber-700">
-            {stats.newRequests} new awaiting review
-          </p>
-        </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold">Decision Packs</span>
-            <Layers className="h-4 w-4" />
-          </div>
-          <p className="mt-2 font-bold text-2xl text-slate-900 tabular-nums font-['Sora',_sans-serif]">
-            {stats.totalPacks}
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">
-            {stats.totalConnections} founder connect clicks
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-white p-4">
-          <div className="flex items-center justify-between text-slate-500">
-            <span className="text-xs font-bold">Zero-Storage Checks</span>
-            <ShieldCheck className="h-4 w-4" />
-          </div>
-          <p className="mt-2 font-bold text-2xl text-slate-900 tabular-nums font-['Sora',_sans-serif]">
-            {verifications.filter((v) => v.status === 'verified').length}
-            <span className="text-sm font-normal text-slate-400">/{verifications.length}</span>
-          </p>
-          <p className="mt-0.5 text-[11px] text-slate-500">SHA-256 RAM verified</p>
+          {canScrollLeft && (
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-r from-[#F4F4F0] to-transparent" />
+          )}
+          {canScrollRight && (
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-[#F4F4F0] to-transparent" />
+          )}
         </div>
       </div>
 
@@ -696,6 +932,20 @@ export default function VennCommandCenter() {
                 <option value="confirmed">Confirmed</option>
                 <option value="paid">Paid</option>
                 <option value="delivered">Delivered</option>
+              </select>
+            )}
+
+            {activeTab === 'builders' && (
+              <select
+                value={stageFilter}
+                onChange={(e) => setStageFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 outline-none"
+              >
+                <option value="all">All Stages</option>
+                <option value="signed_up">Signed Up</option>
+                <option value="matched">Matched</option>
+                <option value="interviewed">Interviewed</option>
+                <option value="hired">Hired</option>
               </select>
             )}
 
@@ -958,7 +1208,7 @@ export default function VennCommandCenter() {
                   <th className="px-4 py-3">Category &amp; Stage</th>
                   <th className="px-4 py-3">Location &amp; Pay</th>
                   <th className="px-4 py-3">Proof &amp; Skills</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3 text-right">Stage &amp; Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -971,6 +1221,8 @@ export default function VennCommandCenter() {
                 ) : (
                   filteredBuilders.map((b) => {
                     const alreadyInPack = packCandidates.some((c) => c.studentId === b.id);
+                    const currentStage = b.pipelineStatus || 'signed_up';
+
                     return (
                       <tr key={b.id} className="hover:bg-slate-50/70">
                         <td className="px-4 py-3.5 align-top">
@@ -984,6 +1236,11 @@ export default function VennCommandCenter() {
                           >
                             {b.whatsappNumber}
                           </a>
+                          {currentStage === 'hired' && b.hiredCompany && (
+                            <p className="mt-1 inline-block rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                              Hired @ {b.hiredCompany}
+                            </p>
+                          )}
                         </td>
                         <td className="px-4 py-3.5 align-top space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -1077,6 +1334,21 @@ export default function VennCommandCenter() {
                         </td>
                         <td className="px-4 py-3.5 align-top text-right">
                           <div className="inline-flex flex-col items-end gap-1.5">
+                            <select
+                              value={currentStage}
+                              disabled={updatingStageId === b.id}
+                              onChange={(e) => handleBuilderStageChange(b, e.target.value)}
+                              className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-bold outline-none cursor-pointer disabled:opacity-50 ${
+                                BUILDER_STAGE_STYLES[currentStage] ||
+                                'border-slate-200 bg-white text-slate-700'
+                              }`}
+                            >
+                              <option value="signed_up">Signed Up</option>
+                              <option value="matched">Matched</option>
+                              <option value="interviewed">Interviewed</option>
+                              <option value="hired">Hired</option>
+                            </select>
+
                             {matchContext && (
                               <button
                                 type="button"
@@ -1103,6 +1375,7 @@ export default function VennCommandCenter() {
                                 )}
                               </button>
                             )}
+
                             <button
                               type="button"
                               onClick={() => handleGenerateVerifyLink(b)}
@@ -1443,7 +1716,9 @@ export default function VennCommandCenter() {
                         <input
                           type="text"
                           value={`${c.salaryExpectation}${c.city ? ` · ${c.city}` : ''}`}
-                          onChange={(e) => updateCandidate(c.uid, 'salaryExpectation', e.target.value)}
+                          onChange={(e) =>
+                            updateCandidate(c.uid, 'salaryExpectation', e.target.value)
+                          }
                           className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none"
                         />
                       </div>
