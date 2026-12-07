@@ -11,6 +11,10 @@ import {
   Users,
   SkipForward,
   AlertCircle,
+  Mail,
+  Pencil,
+  X,
+  Loader2,
 } from 'lucide-react';
 import { VennLogo } from '../components/VennMark';
 import ThemeSwitch from '../components/ThemeSwitch';
@@ -526,17 +530,36 @@ const SCROLL_STEP_VARIANTS = {
     y: 0,
     filter: 'blur(0px)',
   },
-  exit: (dir) => {
-    return {
-      opacity: 0,
-      y: dir > 0 ? -40 : 40,
-      filter: 'blur(4px)',
-    };
-  },
+  exit: (dir) => ({
+    opacity: 0,
+    y: dir > 0 ? -40 : 40,
+    filter: 'blur(4px)',
+  }),
 };
 
 const combineSkills = (picked, other) =>
   [...picked, ...other.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean)].join(', ');
+
+function parseSkillsForDomain(skillsStr, domain) {
+  const rawList = String(skillsStr || '')
+    .split(/[,;\n]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const allowed = new Set(
+    Object.values(DOMAIN_SKILL_GROUPS[domain] || DOMAIN_SKILL_GROUPS.other).flat()
+  );
+  const picked = [];
+  const extras = [];
+  for (const item of rawList) {
+    if (allowed.has(item)) picked.push(item);
+    else extras.push(item);
+  }
+  return {
+    skillsPicked: picked,
+    skillsOther: extras.join(', '),
+    skills: rawList.join(', '),
+  };
+}
 
 function trackLabelOf(value) {
   if (value === 'other') return 'Custom Role';
@@ -680,7 +703,159 @@ function SmoothVerticalExpand({ children }) {
   );
 }
 
-function ApplyHeader({ teamGroupId }) {
+function EditLinkModal({ open, initialEmail, onClose }) {
+  const [email, setEmail] = useState(initialEmail || '');
+  const [status, setStatus] = useState('idle');
+  const [message, setMessage] = useState('');
+
+  const handleRequest = async (e) => {
+    e.preventDefault();
+    const clean = email.trim();
+    if (!EMAIL_REGEX.test(clean)) {
+      setStatus('error');
+      setMessage('Enter the email address you originally applied with.');
+      return;
+    }
+
+    setStatus('loading');
+    setMessage('');
+
+    try {
+      const res = await fetch(`${API_BASE}/api/apply/request-edit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: clean }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setStatus('sent');
+        setMessage(
+          data.message || 'If that email is in our talent pool, we just sent a 30-minute edit link.'
+        );
+      } else {
+        setStatus('error');
+        setMessage(data.error || 'Could not send edit link. Please try again.');
+      }
+    } catch {
+      setStatus('error');
+      setMessage('Network error. Please try again shortly.');
+    }
+  };
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.98 }}
+            transition={{ duration: 0.22, ease: EASE_LUCID }}
+            onClick={(e) => e.stopPropagation()}
+            className="max-w-md w-full rounded-2xl border border-venn-border bg-venn-surface p-6 shadow-2xl space-y-5"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <p className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-cobalt">
+                  Magic Edit Link
+                </p>
+                <h2 className="text-lg font-semibold text-venn-ink">
+                  Update your Venn profile
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close modal"
+                className="p-1.5 rounded-lg text-venn-muted hover:text-venn-ink hover:bg-venn-canvas transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {status === 'sent' ? (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-venn-cobalt-tint/60 border border-venn-cobalt/20 flex items-start gap-3">
+                  <Mail className="w-5 h-5 text-venn-cobalt shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="text-sm font-semibold text-venn-ink">Check your inbox</p>
+                    <p className="text-xs text-venn-muted leading-relaxed">{message}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="w-full py-2.5 rounded-xl bg-venn-ink text-venn-canvas text-xs font-semibold hover:opacity-90 transition cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <form onSubmit={handleRequest} className="space-y-4">
+                <p className="text-xs text-venn-muted leading-relaxed">
+                  No password needed. Enter the email you used to join the talent pool and we&apos;ll
+                  send you a one-time link (valid for 30 mins) to update your role, NYSC status, or
+                  project links.
+                </p>
+
+                <div className="space-y-1.5">
+                  <label className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-muted">
+                    Your Email Address
+                  </label>
+                  <input
+                    type="email"
+                    autoFocus
+                    required
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (status === 'error') setStatus('idle');
+                    }}
+                    placeholder="you@gmail.com"
+                    className="w-full rounded-xl border border-venn-border bg-venn-canvas px-3.5 py-2.5 text-sm text-venn-ink focus:outline-none focus:border-venn-cobalt transition"
+                  />
+                </div>
+
+                {status === 'error' && (
+                  <p className="text-xs text-red-500 flex items-center gap-1.5">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{message}</span>
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={status === 'loading'}
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-venn-cobalt hover:opacity-90 disabled:opacity-60 text-white text-xs font-semibold transition cursor-pointer"
+                >
+                  {status === 'loading' ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Sending link...
+                    </>
+                  ) : (
+                    <>
+                      Send Magic Edit Link
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </>
+                  )}
+                </button>
+              </form>
+            )}
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+function ApplyHeader({ teamGroupId, isEditMode, onOpenEditModal }) {
   return (
     <header className="sticky top-0 z-40 bg-venn-canvas/85 backdrop-blur-xl border-b border-venn-border">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -690,11 +865,22 @@ function ApplyHeader({ teamGroupId }) {
           </Link>
           <span className="text-venn-border">/</span>
           <span className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-muted">
-            {teamGroupId ? 'Teammate Invite' : 'Talent Pool'}
+            {isEditMode ? 'Edit Profile' : teamGroupId ? 'Teammate Invite' : 'Talent Pool'}
           </span>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 sm:gap-3">
+          {!isEditMode && onOpenEditModal && (
+            <button
+              type="button"
+              onClick={onOpenEditModal}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-venn-border bg-venn-surface text-xs font-medium text-venn-muted hover:text-venn-ink hover:border-venn-ink/30 transition cursor-pointer"
+            >
+              <Pencil className="w-3 h-3 text-venn-cobalt" />
+              <span className="hidden sm:inline">Already applied?</span>
+              <span>Update</span>
+            </button>
+          )}
           <ThemeSwitch className="text-venn-ink/80! hover:text-venn-ink! hover:bg-venn-border/40!" />
           <Link
             to="/"
@@ -711,11 +897,14 @@ function ApplyHeader({ teamGroupId }) {
 export default function Apply() {
   const [searchParams] = useSearchParams();
   const teamGroupId = searchParams.get('groupId');
+  const editToken = (searchParams.get('edit') || '').trim();
+  const isEditMode = Boolean(editToken);
   const urlSource = (searchParams.get('src') || searchParams.get('ref') || '').trim();
   const navigate = useNavigate();
   const roleInputRef = useRef(null);
 
   const [currentStep, setCurrentStep] = useState(() => {
+    if (editToken) return 0;
     const saved = localStorage.getItem(STORAGE_KEYS.step);
     return saved !== null ? Number(JSON.parse(saved)) || 0 : 0;
   });
@@ -723,21 +912,95 @@ export default function Apply() {
   const [direction, setDirection] = useState(1);
 
   const [formData, setFormData] = useState(() => {
+    if (editToken) return EMPTY_FORM;
     const saved = localStorage.getItem(STORAGE_KEYS.data);
     return saved !== null ? { ...EMPTY_FORM, ...JSON.parse(saved) } : EMPTY_FORM;
   });
 
   const [isReviewing, setIsReviewing] = useState(() => {
+    if (editToken) return false;
     const saved = localStorage.getItem(STORAGE_KEYS.review);
     return saved !== null ? Boolean(JSON.parse(saved)) : false;
   });
+
+  const [editLoadState, setEditLoadState] = useState(editToken ? 'loading' : 'idle');
+  const [editLoadError, setEditLoadError] = useState('');
+  const [editModalOpen, setEditModalOpen] = useState(false);
 
   const [fieldError, setFieldError] = useState('');
   const [editingField, setEditingField] = useState(null);
   const [submitState, setSubmitState] = useState('idle');
   const [errorMessage, setErrorMessage] = useState('');
+  const [isDuplicateEmail, setIsDuplicateEmail] = useState(false);
   const [generatedGroupId, setGeneratedGroupId] = useState(null);
   const [copiedInvite, setCopiedInvite] = useState(false);
+
+  // Load existing builder profile when arriving via ?edit=TOKEN
+  useEffect(() => {
+    if (!editToken) return;
+    let cancelled = false;
+
+    const loadProfile = async () => {
+      setEditLoadState('loading');
+      setEditLoadError('');
+      try {
+        const res = await fetch(`${API_BASE}/api/apply/edit/${encodeURIComponent(editToken)}`);
+        const data = await res.json();
+        if (cancelled) return;
+
+        if (!res.ok || !data.student) {
+          setEditLoadState('error');
+          setEditLoadError(
+            data.error || 'This edit link is invalid or has expired. Request a fresh link.'
+          );
+          return;
+        }
+
+        const s = data.student;
+        const trackVal = s.track || 'other';
+        const domain = getTrackMeta(trackVal).domain;
+        const parsedSkills = parseSkillsForDomain(s.skills, domain);
+
+        setFormData({
+          ...EMPTY_FORM,
+          name: s.name || '',
+          email: s.email || '',
+          whatsappNumber: s.whatsappNumber || '',
+          city: s.city || '',
+          willingToRelocate: s.willingToRelocate || '',
+          referralSource: s.referralSource || '',
+          careerStage: s.careerStage || '',
+          nyscStatus: s.nyscStatus || '',
+          institution: s.institution || '',
+          courseOfStudy: s.courseOfStudy || '',
+          track: trackVal,
+          targetRole: s.targetRole || '',
+          salaryExpectation: s.salaryExpectation || '',
+          roleInProject: s.roleInProject || '',
+          isGroupProject: s.isGroupProject || 'No',
+          projectTitle: s.projectTitle || '',
+          githubLink: s.githubLink || '',
+          driveLink: s.driveLink || '',
+          ...parsedSkills,
+          shareConsent: 'Yes',
+          honestyConfirmed: true,
+        });
+
+        setEditLoadState('ready');
+        setIsReviewing(true);
+      } catch {
+        if (!cancelled) {
+          setEditLoadState('error');
+          setEditLoadError('Network error while loading your profile. Please try again.');
+        }
+      }
+    };
+
+    loadProfile();
+    return () => {
+      cancelled = true;
+    };
+  }, [editToken]);
 
   const trackMeta = getTrackMeta(formData.track);
   const isFinalYear = formData.careerStage === 'Final-Year Student';
@@ -906,25 +1169,26 @@ export default function Apply() {
     subtitle: 'Tap everything you can comfortably defend live on a call.',
   });
 
-  if (!urlSource) {
-  questions.push({
-    id: 'referralSource',
-    label: 'Discovery',
-    question: 'How did you find Venn?',
-    type: 'cards',
-    options: REFERRAL_OPTIONS,
-    subtitle: 'Helps us know which communities are bringing the strongest builders.',
-  });
-}
+  if (!urlSource && !isEditMode) {
+    questions.push({
+      id: 'referralSource',
+      label: 'Discovery',
+      question: 'How did you find Venn?',
+      type: 'cards',
+      options: REFERRAL_OPTIONS,
+      subtitle: 'Helps us know which communities are bringing the strongest builders.',
+    });
+  }
 
   const safeStep = Math.min(currentStep, questions.length - 1);
   const currentQ = questions[safeStep];
 
   useEffect(() => {
+    if (isEditMode) return;
     localStorage.setItem(STORAGE_KEYS.step, JSON.stringify(safeStep));
     localStorage.setItem(STORAGE_KEYS.data, JSON.stringify(formData));
     localStorage.setItem(STORAGE_KEYS.review, JSON.stringify(isReviewing));
-  }, [safeStep, formData, isReviewing]);
+  }, [safeStep, formData, isReviewing, isEditMode]);
 
   const updateSkills = (picked, other) => {
     setFieldError('');
@@ -1032,6 +1296,7 @@ export default function Apply() {
       const err = validateQuestion(q, formData);
       if (err) {
         setSubmitState('error');
+        setIsDuplicateEmail(false);
         setErrorMessage(`${q.label}: ${err}`);
         return;
       }
@@ -1039,12 +1304,14 @@ export default function Apply() {
 
     if (!formData.honestyConfirmed) {
       setSubmitState('error');
+      setIsDuplicateEmail(false);
       setErrorMessage('Please tick the ownership & live-review declaration before submitting.');
       return;
     }
 
     setSubmitState('loading');
     setErrorMessage('');
+    setIsDuplicateEmail(false);
 
     try {
       const payload = {
@@ -1059,8 +1326,12 @@ export default function Apply() {
         teamGroupId,
       };
 
-      const response = await fetch(`${API_BASE}/api/apply`, {
-        method: 'POST',
+      const endpoint = isEditMode
+        ? `${API_BASE}/api/apply/edit/${encodeURIComponent(editToken)}`
+        : `${API_BASE}/api/apply`;
+
+      const response = await fetch(endpoint, {
+        method: isEditMode ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
@@ -1069,12 +1340,15 @@ export default function Apply() {
 
       if (response.ok) {
         setSubmitState('success');
-        if (data.generatedGroupId) setGeneratedGroupId(data.generatedGroupId);
-        localStorage.removeItem(STORAGE_KEYS.step);
-        localStorage.removeItem(STORAGE_KEYS.data);
-        localStorage.removeItem(STORAGE_KEYS.review);
+        if (!isEditMode) {
+          if (data.generatedGroupId) setGeneratedGroupId(data.generatedGroupId);
+          localStorage.removeItem(STORAGE_KEYS.step);
+          localStorage.removeItem(STORAGE_KEYS.data);
+          localStorage.removeItem(STORAGE_KEYS.review);
+        }
       } else {
         setSubmitState('error');
+        setIsDuplicateEmail(response.status === 409);
         setErrorMessage(data.error || 'Could not save your profile.');
       }
     } catch {
@@ -1099,10 +1373,70 @@ export default function Apply() {
     String(formData[currentQ.id] || '').trim().length > 0 &&
     !validateQuestion(currentQ, formData);
 
- if (submitState === 'success') {
+  // Loading or Expired Magic Edit Link states
+  if (isEditMode && editLoadState === 'loading') {
+    return (
+      <div className="min-h-screen bg-venn-canvas text-venn-ink flex flex-col">
+        <ApplyHeader teamGroupId={teamGroupId} isEditMode />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="flex items-center gap-3 text-sm text-venn-muted">
+            <Loader2 className="w-4 h-4 animate-spin text-venn-cobalt" />
+            <span>Loading your Venn profile...</span>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (isEditMode && editLoadState === 'error') {
+    return (
+      <div className="min-h-screen bg-venn-canvas text-venn-ink flex flex-col">
+        <ApplyHeader teamGroupId={teamGroupId} isEditMode />
+        <main className="flex-1 flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-2xl border border-venn-border bg-venn-surface p-8 text-center space-y-5">
+            <div className="w-12 h-12 rounded-2xl bg-red-500/10 text-red-500 flex items-center justify-center mx-auto">
+              <AlertCircle className="w-6 h-6" />
+            </div>
+            <div className="space-y-2">
+              <p className="font-label text-[10px] font-semibold uppercase tracking-[0.16em] text-red-500">
+                Link Expired
+              </p>
+              <h1 className="text-xl font-semibold text-venn-ink">
+                This edit link is no longer active
+              </h1>
+              <p className="text-sm text-venn-muted leading-relaxed">{editLoadError}</p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2.5 justify-center">
+              <button
+                type="button"
+                onClick={() => setEditModalOpen(true)}
+                className="inline-flex items-center justify-center gap-2 bg-venn-cobalt text-white text-xs font-semibold px-5 py-2.5 rounded-xl hover:opacity-90 transition cursor-pointer"
+              >
+                Request a Fresh Link
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/apply')}
+                className="inline-flex items-center justify-center gap-2 border border-venn-border bg-venn-canvas text-venn-ink text-xs font-semibold px-5 py-2.5 rounded-xl hover:border-venn-ink/40 transition cursor-pointer"
+              >
+                Back to Apply
+              </button>
+            </div>
+          </div>
+        </main>
+        <EditLinkModal
+          open={editModalOpen}
+          initialEmail=""
+          onClose={() => setEditModalOpen(false)}
+        />
+      </div>
+    );
+  }
+
+  if (submitState === 'success') {
     return (
       <div className="min-h-screen bg-venn-canvas text-venn-ink flex flex-col selection:bg-venn-cobalt selection:text-white">
-        <ApplyHeader teamGroupId={teamGroupId} />
+        <ApplyHeader teamGroupId={teamGroupId} isEditMode={isEditMode} />
         <main className="flex-1 flex items-center justify-center p-6">
           <motion.div
             initial={{ opacity: 0, y: 20, filter: 'blur(4px)' }}
@@ -1116,19 +1450,21 @@ export default function Apply() {
 
             <div className="space-y-2">
               <p className="font-label text-[10px] font-semibold uppercase tracking-[0.16em] text-venn-cobalt">
-                Profile Saved
+                {isEditMode ? 'Profile Updated' : 'Profile Saved'}
               </p>
               <h1 className="text-2xl sm:text-3xl font-semibold text-venn-ink">
-                You&apos;re in the Venn talent pool.
+                {isEditMode
+                  ? 'Your Venn profile is up to date.'
+                  : "You're in the Venn talent pool."}
               </h1>
               <p className="text-sm text-venn-muted leading-relaxed">
-                When a startup or agency requests your track and pay band, we&apos;ll send a formal
-                invite to your email alongside a quick WhatsApp Business heads-up to schedule your
-                10-minute live work review—no CVs required.
+                {isEditMode
+                  ? 'Your latest role, status, and project links are saved. Hiring teams matching your track will see your updated profile automatically.'
+                  : "When a startup or agency requests your track and pay band, we'll send a formal invite to your email alongside a quick WhatsApp Business heads-up to schedule your 10-minute live work review—no CVs required."}
               </p>
             </div>
 
-            {generatedGroupId && (
+            {!isEditMode && generatedGroupId && (
               <div className="mt-6 p-5 rounded-xl bg-venn-canvas border border-venn-border text-left space-y-3">
                 <div className="flex items-center gap-2 text-venn-ink font-semibold text-sm">
                   <Users className="w-4 h-4 text-venn-cobalt" />
@@ -1159,51 +1495,51 @@ export default function Apply() {
             )}
 
             {/* Follow Venn on Socials */}
-<div className="p-4 rounded-xl bg-venn-canvas border border-venn-border text-left space-y-3">
-  <div className="space-y-0.5">
-    <p className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-cobalt">
-      Stay in the Loop
-    </p>
-    <p className="text-xs text-venn-muted leading-relaxed">
-      Follow Venn for new role drops, hiring alerts, and builder spotlights.
-    </p>
-  </div>
-  <div className="flex flex-wrap gap-2">
-    <a
-      href="https://x.com/usevenn_xyz"
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-venn-border bg-venn-surface text-xs font-semibold text-venn-ink hover:border-venn-cobalt hover:text-venn-cobalt transition"
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true" className="w-3.5 h-3.5 fill-current shrink-0">
-        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-      </svg>
-      <span>@usevenn_xyz</span>
-    </a>
-    <a
-      href="https://instagram.com/usevenn_xyz"
-      target="_blank"
-      rel="noreferrer"
-      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-venn-border bg-venn-surface text-xs font-semibold text-venn-ink hover:border-venn-cobalt hover:text-venn-cobalt transition"
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-        className="w-3.5 h-3.5 shrink-0"
-      >
-        <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
-        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
-        <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
-      </svg>
-      <span>Instagram</span>
-    </a>
-  </div>
-</div>
+            <div className="p-4 rounded-xl bg-venn-canvas border border-venn-border text-left space-y-3">
+              <div className="space-y-0.5">
+                <p className="font-label text-[10px] font-semibold uppercase tracking-[0.14em] text-venn-cobalt">
+                  Stay in the Loop
+                </p>
+                <p className="text-xs text-venn-muted leading-relaxed">
+                  Follow Venn for new role drops, hiring alerts, and builder spotlights.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <a
+                  href="https://x.com/usevenn_xyz"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-venn-border bg-venn-surface text-xs font-semibold text-venn-ink hover:border-venn-cobalt hover:text-venn-cobalt transition"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true" className="w-3.5 h-3.5 fill-current shrink-0">
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                  </svg>
+                  <span>@usevenn_xyz</span>
+                </a>
+                <a
+                  href="https://instagram.com/usevenn_xyz"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-venn-border bg-venn-surface text-xs font-semibold text-venn-ink hover:border-venn-cobalt hover:text-venn-cobalt transition"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5 shrink-0"
+                  >
+                    <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                  </svg>
+                  <span>Instagram</span>
+                </a>
+              </div>
+            </div>
 
             <button
               type="button"
@@ -1225,7 +1561,11 @@ export default function Apply() {
 
     return (
       <div className="min-h-screen bg-venn-canvas text-venn-ink flex flex-col selection:bg-venn-cobalt selection:text-white">
-        <ApplyHeader teamGroupId={teamGroupId} />
+        <ApplyHeader
+          teamGroupId={teamGroupId}
+          isEditMode={isEditMode}
+          onOpenEditModal={() => setEditModalOpen(true)}
+        />
 
         <main className="flex-1 flex items-center py-8 sm:py-10 px-4 sm:px-6 lg:px-8">
           <motion.div
@@ -1236,20 +1576,22 @@ export default function Apply() {
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <button
-                  type="button"
-                  onClick={handleBack}
-                  className="p-2.5 rounded-xl border border-venn-border bg-venn-surface hover:border-venn-cobalt text-venn-ink transition cursor-pointer"
-                  aria-label="Go back"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
+                {!isEditMode && (
+                  <button
+                    type="button"
+                    onClick={handleBack}
+                    className="p-2.5 rounded-xl border border-venn-border bg-venn-surface hover:border-venn-cobalt text-venn-ink transition cursor-pointer"
+                    aria-label="Go back"
+                  >
+                    <ArrowLeft className="w-4 h-4" />
+                  </button>
+                )}
                 <div>
                   <p className="font-label text-[10px] font-semibold uppercase tracking-[0.16em] text-venn-cobalt">
-                    Final Check
+                    {isEditMode ? 'Edit Mode' : 'Final Check'}
                   </p>
                   <h1 className="text-xl sm:text-2xl font-semibold text-venn-ink">
-                    Review your builder profile
+                    {isEditMode ? 'Update your builder profile' : 'Review your builder profile'}
                   </h1>
                 </div>
               </div>
@@ -1278,7 +1620,8 @@ export default function Apply() {
                       : formData[q.id];
                   const isSkills = q.type === 'skills';
                   const isLastRegular = idx === questions.length - 2;
-                  const isEditing = editingField === q.id;
+                  const isLocked = isEditMode && q.id === 'email';
+                  const isEditing = !isLocked && editingField === q.id;
                   const cellErr = validateQuestion(q, formData);
                   const showErr = Boolean(cellErr && !isEditing);
                   const tooltipBelow = idx < 4;
@@ -1297,26 +1640,28 @@ export default function Apply() {
                   return (
                     <div
                       key={q.id}
-                      role={!isEditing ? 'button' : undefined}
-                      tabIndex={!isEditing ? 0 : undefined}
-                      aria-label={!isEditing ? `Edit ${q.label}` : undefined}
+                      role={!isEditing && !isLocked ? 'button' : undefined}
+                      tabIndex={!isEditing && !isLocked ? 0 : undefined}
+                      aria-label={!isEditing && !isLocked ? `Edit ${q.label}` : undefined}
                       onClick={() => {
-                        if (!isEditing) setEditingField(q.id);
+                        if (!isEditing && !isLocked) setEditingField(q.id);
                       }}
                       onKeyDown={(e) => {
-                        if (!isEditing && (e.key === 'Enter' || e.key === ' ')) {
+                        if (!isEditing && !isLocked && (e.key === 'Enter' || e.key === ' ')) {
                           e.preventDefault();
                           setEditingField(q.id);
                         }
                       }}
                       className={`group/cell relative rounded-xl border p-4 sm:p-5 lg:min-h-23 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-venn-cobalt ${fixedSpanClass} ${
-                        isEditing
-                          ? 'border-venn-cobalt bg-venn-canvas shadow-[0_12px_32px_-16px_rgba(0,71,255,0.22)]'
-                          : 'cursor-pointer'
+                        isLocked
+                          ? 'border-venn-border/60 bg-venn-canvas/25 opacity-80 cursor-default'
+                          : isEditing
+                            ? 'border-venn-cobalt bg-venn-canvas shadow-[0_12px_32px_-16px_rgba(0,71,255,0.22)]'
+                            : 'cursor-pointer'
                       } ${
                         showErr
                           ? 'border-red-500/45 bg-red-500/5 hover:border-red-500/80'
-                          : !isEditing
+                          : !isEditing && !isLocked
                             ? 'border-venn-border/80 bg-venn-canvas/40 hover:border-venn-cobalt/50 hover:bg-venn-canvas/85'
                             : ''
                       }`}
@@ -1353,7 +1698,11 @@ export default function Apply() {
                           {q.label}
                         </span>
 
-                        {showErr ? (
+                        {isLocked ? (
+                          <span className="font-mono text-[10px] text-venn-muted shrink-0">
+                            Locked
+                          </span>
+                        ) : showErr ? (
                           <span className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-red-500 shrink-0 whitespace-nowrap">
                             <AlertCircle className="w-3 h-3 shrink-0" />
                             Needs fix
@@ -1478,8 +1827,12 @@ export default function Apply() {
                           </div>
                         ) : (
                           <p
-                            className={`text-[13px] sm:text-sm font-medium transition-colors group-hover/cell:text-venn-cobalt wrap-anywhere ${
-                              showErr ? 'text-red-500 group-hover/cell:text-red-500' : 'text-venn-ink'
+                            className={`text-[13px] sm:text-sm font-medium transition-colors wrap-anywhere ${
+                              showErr
+                                ? 'text-red-500 group-hover/cell:text-red-500'
+                                : isLocked
+                                  ? 'text-venn-muted'
+                                  : 'text-venn-ink group-hover/cell:text-venn-cobalt'
                             }`}
                           >
                             {displayVal ? (
@@ -1500,9 +1853,20 @@ export default function Apply() {
 
             <div className="rounded-2xl border border-venn-border bg-venn-surface p-4 sm:p-5 shadow-[0_16px_44px_-24px_rgba(15,17,21,0.12)] space-y-3.5">
               {submitState === 'error' && (
-                <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-xs text-red-600 dark:text-red-400 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{errorMessage}</span>
+                <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-xs text-red-600 dark:text-red-400 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    <span>{errorMessage}</span>
+                  </div>
+                  {isDuplicateEmail && !isEditMode && (
+                    <button
+                      type="button"
+                      onClick={() => setEditModalOpen(true)}
+                      className="font-semibold underline hover:opacity-80 cursor-pointer"
+                    >
+                      Send magic edit link instead →
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -1557,7 +1921,13 @@ export default function Apply() {
                     disabled={submitState === 'loading'}
                     className="w-full h-full min-h-14 inline-flex items-center justify-center gap-2 bg-venn-cobalt hover:opacity-90 active:scale-[0.985] disabled:opacity-60 text-white py-4 px-6 rounded-xl font-semibold text-sm transition cursor-pointer shadow-[0_12px_30px_-10px_rgba(0,71,255,0.45)]"
                   >
-                    {submitState === 'loading' ? 'Saving Profile...' : 'Confirm & Join Talent Pool'}
+                    {submitState === 'loading'
+                      ? isEditMode
+                        ? 'Saving Changes...'
+                        : 'Saving Profile...'
+                      : isEditMode
+                        ? 'Save Profile Changes'
+                        : 'Confirm & Join Talent Pool'}
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
@@ -1565,13 +1935,23 @@ export default function Apply() {
             </div>
           </motion.div>
         </main>
+
+        <EditLinkModal
+          open={editModalOpen}
+          initialEmail={formData.email}
+          onClose={() => setEditModalOpen(false)}
+        />
       </div>
     );
   }
 
   return (
     <div className="min-h-screen bg-venn-canvas text-venn-ink flex flex-col selection:bg-venn-cobalt selection:text-white">
-      <ApplyHeader teamGroupId={teamGroupId} />
+      <ApplyHeader
+        teamGroupId={teamGroupId}
+        isEditMode={isEditMode}
+        onOpenEditModal={() => setEditModalOpen(true)}
+      />
 
       <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-8">
         {teamGroupId && (
@@ -1666,7 +2046,6 @@ export default function Apply() {
                       );
                     })}
 
-                    {/* 10th Box Inside the Primary Track Grid: Tell us your desired role */}
                     <div
                       onClick={() => roleInputRef.current?.focus()}
                       className={`sm:col-span-2 lg:col-span-3 text-left p-4 rounded-xl border transition cursor-text ${
@@ -1881,6 +2260,14 @@ export default function Apply() {
           </AnimatePresence>
         </div>
       </main>
+
+      {editModalOpen && (
+        <EditLinkModal
+          open={editModalOpen}
+          initialEmail={formData.email}
+          onClose={() => setEditModalOpen(false)}
+        />
+      )}
     </div>
   );
 }
