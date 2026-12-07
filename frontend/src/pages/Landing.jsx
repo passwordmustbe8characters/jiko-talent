@@ -397,7 +397,7 @@ export default function Landing() {
                 onClick={() => openModal('priority_120k')}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-venn-cobalt hover:opacity-90 text-white font-semibold text-sm px-6 py-3.5 rounded-xl transition cursor-pointer shadow-[0_8px_24px_-8px_rgba(0,71,255,0.45)]"
               >
-                Request a Shortlist
+                I want to hire
                 <ArrowRight className="w-4 h-4" />
               </button>
 

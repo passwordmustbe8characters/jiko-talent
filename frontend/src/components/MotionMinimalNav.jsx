@@ -184,7 +184,7 @@ export default function MotionMinimalNav({ onRequestClick, expanded = false }) {
                   }}
                   className="w-full flex items-center justify-center gap-2 bg-venn-cobalt hover:opacity-90 text-white text-sm font-semibold py-2.5 px-4 rounded-xl transition cursor-pointer"
                 >
-                  Request a Shortlist
+                  I want to hire
                   <ArrowUpRight className="w-4 h-4" />
                 </button>
 

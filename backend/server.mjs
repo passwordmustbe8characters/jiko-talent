@@ -1,9 +1,8 @@
 import express from 'express';
 import vennRoutes, { vennAdminRouter } from './routes/venn.mjs';
-import cors from 'cors';
 import 'dotenv/config';
 import crypto from 'crypto'; // Native Node module to generate unique Group IDs
-import { eq } from 'drizzle-orm'; 
+import { eq } from 'drizzle-orm';
 import * as schema from './db/schema.js';
 import { db } from './db/index.js';
 import adminRoutes from './src/lead-pipeline/admin/routes.mjs';
@@ -14,51 +13,41 @@ import { saveStudentTags } from './src/lead-pipeline/studentTags.mjs';
 const app = express();
 const PORT = process.env.PORT || 3000;
 const jikoStudents = schema.jikoStudents || schema.students;
+
 const allowedOrigins = new Set(
   [
     'http://localhost:5173',
-  'https://usevenn.xyz',
-  'https://www.usevenn.xyz',
-  'https://usevenn.vercel.app',
-  'https://jiko-talent.vercel.app',
-  ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
-  ...(process.env.ALLOWED_ORIGINS
-    ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
-    : []),
+    'https://usevenn.xyz',
+    'https://www.usevenn.xyz',
+    'https://usevenn.vercel.app',
+    'https://jiko-talent.vercel.app',
+    ...(process.env.FRONTEND_URL ? [process.env.FRONTEND_URL] : []),
+    ...(process.env.ALLOWED_ORIGINS
+      ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
+      : []),
   ]
     .filter(Boolean)
     .map((url) => url.replace(/\/$/, ''))
 );
 
-const corsOptions = {
-  origin(origin, callback) {
-    // Allow non-browser requests (Postman/curl) or whitelisted origins
-    if (!origin || ALLOWED_ORIGINS.includes(origin)) {
-      return callback(null, true);
-    }
-    return callback(new Error(`CORS blocked for origin: ${origin}`));
-  },
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  allowedHeaders: ['Content-Type', 'Authorization'],
-};
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  const cleanOrigin = origin ? origin.replace(/\/$/, '') : '';
 
-app.options('*', cors(corsOptions));
+  if (!origin || allowedOrigins.has(cleanOrigin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin || '*');
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-admin-secret');
+  }
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.has(origin.replace(/\/$/, ''))) {
-        return callback(null, true);
-      }
-      return callback(null, false);
-    },
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-secret'],
-    credentials: true,
-  })
-);
+  if (req.method === 'OPTIONS') {
+    return res.status(204).end();
+  }
 
+  next();
+});
 
 app.use(express.json());
 app.use('/api/admin', adminRoutes);
@@ -83,7 +72,7 @@ app.post('/api/apply', async (req, res) => {
       groupId,
       githubLink,
       targetRole,
-  willingToRelocate,
+      willingToRelocate,
       driveLink,
       skills,
       careerStage,
@@ -120,7 +109,7 @@ app.post('/api/apply', async (req, res) => {
       email: cleanEmail,
       whatsappNumber: cleanWhatsapp,
       institution: institution ? String(institution).trim() : null,
-courseOfStudy: courseOfStudy ? String(courseOfStudy).trim() : null,
+      courseOfStudy: courseOfStudy ? String(courseOfStudy).trim() : null,
       projectTitle: projectTitle ? String(projectTitle).trim() : null,
       roleInProject: cleanRole,
       isGroupProject: isTeam ? 'Yes' : 'No',
@@ -130,9 +119,9 @@ courseOfStudy: courseOfStudy ? String(courseOfStudy).trim() : null,
       skills: formattedSkills,
       careerStage: (careerStage || 'fresh_grad').trim(),
       referralSource: String(req.body?.referralSource || '').trim() || 'Direct',
-targetRole: String(targetRole || '').trim(),
-willingToRelocate: String(willingToRelocate || '').trim(),
-nyscStatus: careerStage === 'Final-Year Student' ? 'No' : String(nyscStatus || '').trim(),
+      targetRole: String(targetRole || '').trim(),
+      willingToRelocate: String(willingToRelocate || '').trim(),
+      nyscStatus: careerStage === 'Final-Year Student' ? 'No' : String(nyscStatus || '').trim(),
       track: track ? String(track).trim() : null,
       city: city ? String(city).trim() : null,
       salaryExpectation: salaryExpectation ? String(salaryExpectation).trim() : null,
