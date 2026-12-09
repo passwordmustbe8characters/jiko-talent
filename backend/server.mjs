@@ -8,6 +8,7 @@ import { db } from './db/index.js';
 import adminRoutes from './src/lead-pipeline/admin/routes.mjs';
 import { students } from './db/schema.js';
 import { pool } from './src/lead-pipeline/db.mjs';
+import clientLeadsRoutes from './routes/clientLeads.mjs';
 import { saveStudentTags } from './src/lead-pipeline/studentTags.mjs';
 
 const app = express();
@@ -50,6 +51,7 @@ app.use((req, res, next) => {
 });
 
 app.use(express.json());
+app.use('/api/admin/client-leads', clientLeadsRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin/venn', vennAdminRouter);
 app.use('/api/venn', vennRoutes);

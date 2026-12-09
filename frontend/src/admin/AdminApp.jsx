@@ -7,6 +7,7 @@ import Batches from './Batches';
 import BatchDetail from './BatchDetail';
 import LeadDetail from './LeadDetail';
 import Results from './Results';
+import ClientLeadsTab from './ClientLeadsTab';
 
 export default function AdminApp() {
   const [signedIn, setSignedIn] = useState(Boolean(getToken()));
@@ -25,7 +26,8 @@ export default function AdminApp() {
     location.pathname.startsWith('/admin/batches') ||
     location.pathname.startsWith('/admin/leads');
   const isResults = location.pathname.startsWith('/admin/results');
-  const isCommandCenter = !isBatches && !isResults;
+  const isClientLeads = location.pathname.startsWith('/admin/client-leads');
+  const isCommandCenter = !isBatches && !isResults && !isClientLeads;
 
   return (
     <div className="min-h-screen bg-[#F4F4F0] selection:bg-blue-200">
@@ -42,6 +44,14 @@ export default function AdminApp() {
               }`}
             >
               Command Center
+            </Link>
+            <Link
+              to="/admin/client-leads"
+              className={`text-sm font-bold transition ${
+                isClientLeads ? 'text-blue-600' : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              Client Leads
             </Link>
             <Link
               to="/admin/batches"
@@ -71,6 +81,7 @@ export default function AdminApp() {
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 font-['Alan_Sans',_sans-serif]">
         <Routes>
           <Route index element={<VennCommandCenter />} />
+          <Route path="client-leads" element={<ClientLeadsTab />} />
           <Route path="batches" element={<Batches />} />
           <Route path="batches/:id" element={<BatchDetail />} />
           <Route path="leads/:id" element={<LeadDetail />} />
