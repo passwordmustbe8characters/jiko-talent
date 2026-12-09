@@ -134,11 +134,13 @@ export default function ClientLeadsTab() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {leads.map((lead) => {
-            const mailtoHref = lead.contact_email
-              ? `mailto:${lead.contact_email}?subject=${encodeURIComponent(
-                  lead.email_subject || ''
-                )}&body=${encodeURIComponent(lead.email_draft || '')}`
-              : null;
+            const gmailHref = lead.contact_email
+  ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+      lead.contact_email
+    )}&su=${encodeURIComponent(lead.email_subject || '')}&body=${encodeURIComponent(
+      lead.email_draft || ''
+    )}`
+  : null;
 
             return (
               <div
@@ -187,15 +189,17 @@ export default function ClientLeadsTab() {
                     {copiedId === `dm-${lead.id}` ? 'Copied DM' : 'Copy DM'}
                   </button>
 
-                  {mailtoHref && (
-                    <a
-                      href={mailtoHref}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
-                    >
-                      <Mail className="w-3.5 h-3.5" />
-                      Email {lead.contact_email}
-                    </a>
-                  )}
+                  {gmailHref && (
+  <a
+    href={gmailHref}
+    target="_blank"
+    rel="noreferrer"
+    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition"
+  >
+    <Mail className="w-3.5 h-3.5" />
+    Email {lead.contact_email}
+  </a>
+)}
 
                   <a
                     href={lead.linkedin_search_url}
