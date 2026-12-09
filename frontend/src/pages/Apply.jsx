@@ -127,6 +127,26 @@ const DOMAIN_SKILL_GROUPS = {
       'Product Launches',
     ],
   },
+  content_video: {
+    'Creation & Formats': [
+      'Short-Form Video (TikTok/Reels)',
+      'On-Camera Presenting',
+      'Scriptwriting & Hooks',
+      'UGC Content',
+      'Commentary & Storytelling',
+      'YouTube / Long-Form',
+      'Social Media Management',
+    ],
+    'Editing & AI Tools': [
+      'CapCut',
+      'Adobe Premiere Pro',
+      'After Effects',
+      'DaVinci Resolve',
+      'Canva',
+      'AI Video & Voice Tools',
+      'Audio & Lighting',
+    ],
+  },
   qa_support: {
     'Testing & QA': [
       'Manual QA Testing',
@@ -195,6 +215,7 @@ const TRACK_OPTIONS = [
   { value: 'data_bi', label: 'Data & BI', hint: 'SQL, Power BI, Tableau, Python' },
   { value: 'ai_ops', label: 'AI Ops & Automation', hint: 'n8n, Make, LLM APIs, AI agents' },
   { value: 'growth', label: 'Growth & Content', hint: 'SEO, content, ads, community' },
+  { value: 'content_video', label: 'Content & Video Creation', hint: 'TikTok/Reels, on-camera, CapCut, AI video' },
   { value: 'qa_support', label: 'QA & Tech Support', hint: 'Manual/automated QA, Postman, docs' },
 ];
 
@@ -390,6 +411,30 @@ const TRACK_META = {
     driveLabel: 'Analytics / Live Channel',
     driveQuestion: 'Got GA4/ads metrics screenshots, a Substack, or landing page? (Optional)',
     driveSubtitle: 'Drop proof of traffic, sign-ups, or conversion numbers you drove.',
+  },
+  content_video: {
+    domain: 'content_video',
+    targetRolePlaceholder: 'e.g. Short-Form Video Creator, On-Camera Host, AI Video Editor',
+    paySubtitle: 'Typical early-career Content & Video Creator pay in Nigeria runs ₦100k–₦400k/mo.',
+    payBands: [
+      { value: '₦80k–₦150k/mo', label: '₦80k–₦150k / month', hint: 'Entry-level / NYSC creator or editor' },
+      { value: '₦150k–₦250k/mo', label: '₦150k–₦250k / month', hint: 'Consistent short-form video & social editing' },
+      { value: '₦250k–₦380k/mo', label: '₦250k–₦380k / month', hint: 'High-retention creator, host, or AI video editor' },
+      { value: '₦380k+/mo', label: '₦380k+ / month', hint: 'Lead video producer / multi-channel creator' },
+      { value: 'Open / NYSC PPA', label: 'Open / NYSC PPA Allowance', hint: 'Flexible for NYSC or internship' },
+    ],
+    roleQuestion: 'What was your exact role on your strongest video or content piece?',
+    rolePlaceholder: 'e.g. On-Camera Creator & Scriptwriter, Short-Form Video Editor',
+    teamQuestion: 'Did you produce this content with a team?',
+    titleLabel: 'Best Video / Series',
+    titleQuestion: 'What is the title or theme of your strongest video, reel, or content series?',
+    projectPlaceholder: 'e.g. 60-Second Nigerian Tech & Current Affairs Breakdowns',
+    linkLabel: 'TikTok / IG / Video Link',
+    linkQuestion: 'Paste a link to your best published video, TikTok/IG page, or Drive showreel.',
+    linkPlaceholder: 'https://tiktok.com/@you or instagram.com/reel/... or drive.google.com/...',
+    driveLabel: 'Extra Samples / Showreel',
+    driveQuestion: 'Got a Google Drive folder with more videos or a second channel? (Optional)',
+    driveSubtitle: 'Drop a Drive folder or second social link so hiring teams can see your range.',
   },
   qa_support: {
     domain: 'qa_support',
