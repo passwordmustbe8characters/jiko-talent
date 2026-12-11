@@ -134,12 +134,15 @@ function extractPayBand(text) {
   return m ? m[0].trim() : null;
 }
 
-function extractEmail(text) {
-  const m = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-  if (!m) return null;
-  const email = m[0].toLowerCase();
-  if (email.includes('example.com') || email.includes('sentry.io')) return null;
-  return email;
+function extractEmails(text) {
+  const matches = text.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
+  const clean = [];
+  for (const raw of matches) {
+    const email = raw.toLowerCase().replace(/\.$/, '');
+    if (/(example\.com|sentry\.io|wixpress|schema\.org|w3\.org)/i.test(email)) continue;
+    if (!clean.includes(email)) clean.push(email);
+  }
+  return clean;
 }
 
 function detectTrack(text) {
@@ -195,8 +198,7 @@ function scoreLead({ channel, text, payBand, bio = '', likes = 0 }) {
   const lower = `${text} ${bio}`.toLowerCase();
 
   if (channel === 'ats') score += 3;
-  if (channel === 'x' || channel === 'linkedin') score += 1;
-  if (channel === 'instagram') score += 1;
+  if (channel === 'x' || channel === 'linkedin' || channel === 'instagram') score += 1;
   if (payBand) score += 2;
   if (/(founder|co-founder|cto|ceo|head of eng|creative director|studio|agency|yc|techstars|backed)/i.test(lower)) {
     score += 2;
@@ -210,12 +212,12 @@ function scoreLead({ channel, text, payBand, bio = '', likes = 0 }) {
   return Math.max(1, Math.min(10, score));
 }
 
-function buildOutreachCopy(lead) {
+export function buildOutreachCopy(lead) {
   const firstName = lead.decision_maker_name
     ? lead.decision_maker_name.split(/\s+/)[0]
     : null;
   const greeting = firstName ? `Hey ${firstName}` : `Hey ${lead.company_name} team`;
-  const roleShort = (lead.title || lead.track_label).slice(0, 55);
+  const roleShort = (lead.title || lead.track_label || 'your open role').slice(0, 55);
   const payNote = lead.pay_band ? ` in the ${lead.pay_band} range` : '';
 
   let hook = `spotted your ${roleShort} opening`;
@@ -223,15 +225,17 @@ function buildOutreachCopy(lead) {
   if (lead.source_channel === 'instagram') hook = `saw your IG post hiring for ${roleShort}`;
   if (lead.source_channel === 'linkedin') hook = `saw your LinkedIn post hiring for ${roleShort}`;
 
+  const trackLabel = lead.track_label || 'tech/design';
+
   const dm_draft =
-    `${greeting} — ${hook}. If sifting through AI-generated portfolios and tutorial clones is eating your week, I build products myself and run Venn (usevenn.xyz), where we grill early-career Nigerian ${lead.track_label} builders live for 10 mins on their actual shipped work and write honest screening notes. ` +
+    `${greeting} — ${hook}. If sifting through AI-generated portfolios and tutorial clones is eating your week, I build products myself and run Venn (usevenn.xyz), where we grill early-career Nigerian ${trackLabel} builders live for 10 mins on their actual shipped work and write honest screening notes. ` +
     `Want me to drop 3 anonymized builders${payNote} with live links + walkthrough notes in 48h? Zero fee to look.`;
 
-  const email_subject = `3 live-vetted ${lead.track_label} builders for ${lead.company_name}`;
+  const email_subject = `3 live-vetted ${trackLabel} builders for ${lead.company_name}`;
   const email_draft =
     `Hi ${firstName || `${lead.company_name} team`},\n\n` +
     `Saw you're hiring for ${roleShort}${payNote}. AI made every junior portfolio look senior, so instead of sending CVs, we run live 10-minute walkthroughs on shipped code/design files at Venn (usevenn.xyz) to separate real shippers from prompt-copiers.\n\n` +
-    `I can drop 3 anonymized ${lead.track_label} builders with live links and honest engineering/design screening notes into your inbox within 48 hours — zero cost to review.\n\n` +
+    `I can drop 3 anonymized ${trackLabel} builders with live links and honest engineering/design screening notes into your inbox within 48 hours — zero cost to review.\n\n` +
     `Want me to send the preview pack over?\n\n` +
     `— Delight, Venn (usevenn.xyz)`;
 
@@ -265,7 +269,6 @@ async function loadBuilderPoolCounts() {
 }
 
 async function enrichDecisionMaker(lead) {
-  // Already have direct founder X + LinkedIn? Skip extra calls
   const queryTarget = lead.company_name;
   if (!queryTarget || queryTarget === 'Hiring Team') return lead;
 
@@ -302,7 +305,7 @@ async function enrichDecisionMaker(lead) {
         gl: null,
       }).then((results) => {
         for (const r of results) {
-          if (!lead.decision_maker_x && /https?:\/\/(x|twitter)\.com\/[a-zA-Z0-9_]+$/i.test(r.link || '')) {
+          if (!lead.decision_maker_x && /https?:\/\/(x|twitter)\.com\/[a-zA-Z0-9_]+\/?$/i.test(r.link || '')) {
             lead.decision_maker_x = r.link;
           }
           if (
@@ -324,7 +327,6 @@ async function enrichDecisionMaker(lead) {
 export async function runCrackedHunter() {
   const sinceDate = daysAgoDate(7);
 
-  // 1. Run all Serper & GetXAPI sweeps in parallel
   const serperPacks = [
     {
       channel: 'instagram',
@@ -371,7 +373,6 @@ export async function runCrackedHunter() {
 
   const candidates = [];
 
-  // Normalize Serper results
   for (const res of serperResults) {
     if (res.status !== 'fulfilled') continue;
     for (const item of res.value) {
@@ -381,7 +382,7 @@ export async function runCrackedHunter() {
       if (!trackInfo) continue;
 
       const payBand = extractPayBand(fullText);
-      const email = extractEmail(fullText);
+      const email = extractEmails(fullText)[0] || null;
       const igHandle =
         item._channel === 'instagram'
           ? extractInstagramHandle(item.link, item.title || '', item.snippet || '')
@@ -395,12 +396,7 @@ export async function runCrackedHunter() {
         igHandle ? `@${igHandle}` : null
       );
 
-      const score = scoreLead({
-        channel: item._channel,
-        text: fullText,
-        payBand,
-      });
-
+      const score = scoreLead({ channel: item._channel, text: fullText, payBand });
       if (score < 6) continue;
 
       candidates.push({
@@ -430,7 +426,6 @@ export async function runCrackedHunter() {
     }
   }
 
-  // Normalize GetXAPI live tweets
   for (const res of xResults) {
     if (res.status !== 'fulfilled') continue;
     for (const t of res.value) {
@@ -446,7 +441,7 @@ export async function runCrackedHunter() {
       if (!trackInfo) continue;
 
       const payBand = extractPayBand(text);
-      const email = extractEmail(`${text} ${bio}`);
+      const email = extractEmails(`${text} ${bio}`)[0] || null;
       const score = scoreLead({
         channel: 'x',
         text,
@@ -454,7 +449,6 @@ export async function runCrackedHunter() {
         payBand,
         likes: t.likeCount || 0,
       });
-
       if (score < 6) continue;
 
       candidates.push({
@@ -480,7 +474,6 @@ export async function runCrackedHunter() {
     }
   }
 
-  // 2. Deduplicate in-memory and against Neon
   const uniqueMap = new Map();
   for (const c of candidates) {
     if (!uniqueMap.has(c.source_url)) uniqueMap.set(c.source_url, c);
@@ -500,13 +493,11 @@ export async function runCrackedHunter() {
   }
 
   const freshLeads = deduped.filter((d) => !existingSet.has(d.source_url));
-
-  // 3. Enrich top new leads with Decision-Maker LinkedIn/X/IG in parallel
   const toEnrich = freshLeads.slice(0, MAX_ENRICH_PER_RUN);
   await Promise.allSettled(toEnrich.map((lead) => enrichDecisionMaker(lead)));
 
-  // 4. Generate cracked DM/Email copy and insert into Neon
   let inserted = 0;
+  let lastInsertError = null;
   for (const lead of freshLeads.slice(0, 20)) {
     const { dm_draft, email_subject, email_draft } = buildOutreachCopy(lead);
     const linkedinSearchUrl =
@@ -514,17 +505,20 @@ export async function runCrackedHunter() {
       `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(
         `${lead.company_name} founder OR CTO`
       )}`;
+    const xSearchUrl =
+      lead.decision_maker_x ||
+      `https://x.com/search?q=${encodeURIComponent(lead.company_name)}&f=live`;
 
     try {
       await pool.query(
         `INSERT INTO venn_client_leads (
           source_url, external_apply_url, source_channel, company_name, title,
           matched_track, matched_builders_count, published_at, contact_email,
-          email_subject, email_draft, dm_draft, linkedin_search_url, status,
+          email_subject, email_draft, dm_draft, linkedin_search_url, x_search_url, status,
           big_fish_score, pay_band, hiring_snippet, decision_maker_name,
           decision_maker_role, decision_maker_linkedin, decision_maker_x, decision_maker_ig
         ) VALUES (
-          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,'new',$14,$15,$16,$17,$18,$19,$20,$21
+          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'new',$15,$16,$17,$18,$19,$20,$21,$22
         )`,
         [
           lead.source_url,
@@ -540,6 +534,7 @@ export async function runCrackedHunter() {
           email_draft,
           dm_draft,
           linkedinSearchUrl,
+          xSearchUrl,
           lead.big_fish_score,
           lead.pay_band,
           lead.hiring_snippet,
@@ -552,6 +547,7 @@ export async function runCrackedHunter() {
       );
       inserted++;
     } catch (err) {
+      lastInsertError = err.message;
       console.warn('Skipped lead insert:', err.message);
     }
   }
@@ -560,9 +556,167 @@ export async function runCrackedHunter() {
     scanned: deduped.length,
     inserted,
     enriched: toEnrich.length,
-    sources_used: {
-      serper: Boolean(process.env.SERPER_API_KEY),
-      getxapi: Boolean(process.env.GETXAPI_API_KEY || process.env.GETXAPI_KEY),
-    },
+    insert_error: inserted === 0 ? lastInsertError : null,
+  };
+}
+
+// ============================================================
+// FOUNDER RECON ("SHERLOCK" ON-DEMAND TARGET LOOKUP)
+// ============================================================
+export async function runFounderRecon({ company = '', role = '', platform = 'instagram', extra = '' }) {
+  const rawCompany = String(company || '').trim();
+  if (!rawCompany) throw new Error('Enter a company name or handle to investigate.');
+
+  const cleanCompany = rawCompany.replace(/^@/, '').trim();
+  const handleHint = rawCompany.startsWith('@') ? rawCompany : '';
+  const extraClean = String(extra || '').trim();
+  const hint = [extraClean && !extraClean.startsWith('http') ? extraClean : '', handleHint]
+    .filter(Boolean)
+    .join(' ');
+
+  // Stage 1: Sweep LinkedIn, X, Instagram, and General Web/Press in parallel
+  const [liPeopleRes, xRes, igRes, webRes] = await Promise.all([
+    serperSearch(
+      `site:linkedin.com/in "${cleanCompany}" ("Founder" OR "Co-Founder" OR "CEO" OR "CTO" OR "Creative Director" OR "Managing Director" OR "Owner" OR "Head of")`,
+      { tbs: null, num: 6, gl: null }
+    ),
+    serperSearch(`site:x.com "${cleanCompany}" ${hint}`, { tbs: null, num: 6, gl: null }),
+    serperSearch(`site:instagram.com "${cleanCompany}" ${hint}`, { tbs: null, num: 6, gl: null }),
+    serperSearch(
+      `"${cleanCompany}" ${hint} ("founder" OR "founded by" OR "CEO" OR "creative director" OR "about" OR "contact" OR "@")`,
+      { tbs: null, num: 8, gl: 'ng' }
+    ),
+  ]);
+
+  const people = [];
+  const seenLinkedin = new Set();
+
+  for (const r of liPeopleRes) {
+    if (!r.link?.includes('linkedin.com/in/') || seenLinkedin.has(r.link)) continue;
+    seenLinkedin.add(r.link);
+    const parts = (r.title || '').split(/\s*[-–|]\s*/);
+    const name = (parts[0] || '').replace(/\|.*$/, '').trim();
+    const roleTitle = (parts[1] || '').replace(/LinkedIn/i, '').trim();
+    if (!name || name.length < 2) continue;
+    people.push({
+      name: name.slice(0, 60),
+      role: roleTitle.slice(0, 90) || 'Decision Maker',
+      linkedin: r.link,
+      x: null,
+      instagram: null,
+      snippet: (r.snippet || '').slice(0, 180),
+    });
+  }
+
+  // Brand socials & public website
+  const brandSocials = {
+    website: null,
+    instagram: rawCompany.startsWith('@') ? `https://instagram.com/${cleanCompany}` : null,
+    x: null,
+    linkedin_company: null,
+  };
+
+  for (const r of igRes) {
+    if (
+      !brandSocials.instagram &&
+      /instagram\.com\/[a-zA-Z0-9._]+\/?$/i.test(r.link || '') &&
+      !/instagram\.com\/(p|reel|explore)/i.test(r.link || '')
+    ) {
+      brandSocials.instagram = r.link;
+    }
+  }
+
+  for (const r of xRes) {
+    if (!brandSocials.x && /(x|twitter)\.com\/[a-zA-Z0-9_]+\/?$/i.test(r.link || '')) {
+      brandSocials.x = r.link;
+    }
+  }
+
+  const emails = new Set();
+  const pressMentions = [];
+
+  for (const r of [...webRes, ...liPeopleRes, ...xRes, ...igRes]) {
+    const blob = `${r.title || ''} ${r.snippet || ''}`;
+    for (const e of extractEmails(blob)) emails.add(e);
+  }
+
+  for (const r of webRes) {
+    const link = r.link || '';
+    if (!brandSocials.linkedin_company && link.includes('linkedin.com/company/')) {
+      brandSocials.linkedin_company = link;
+    }
+    if (
+      !brandSocials.website &&
+      !/linkedin\.com|instagram\.com|x\.com|twitter\.com|facebook\.com|youtube\.com|tiktok\.com|wikipedia\.org/i.test(link)
+    ) {
+      brandSocials.website = link;
+    }
+    if (pressMentions.length < 4 && r.snippet) {
+      pressMentions.push({ title: r.title, link, snippet: r.snippet });
+    }
+  }
+
+  // Stage 2: Cross-link the top 2 discovered founders to their personal X, IG & email
+  const topPeople = people.slice(0, 2);
+  if (topPeople.length > 0) {
+    await Promise.allSettled(
+      topPeople.map(async (person) => {
+        const [socialHits, emailHits] = await Promise.all([
+          serperSearch(
+            `(site:x.com OR site:instagram.com) "${person.name}" ("${cleanCompany}" OR "Nigeria" OR "Lagos" OR "founder" OR "CEO" OR "CTO")`,
+            { tbs: null, num: 5, gl: null }
+          ),
+          serperSearch(`"${person.name}" "${cleanCompany}" ("@" OR "email" OR "contact")`, {
+            tbs: null,
+            num: 3,
+            gl: null,
+          }),
+        ]);
+
+        for (const hit of socialHits) {
+          if (!person.x && /(x|twitter)\.com\/[a-zA-Z0-9_]+\/?$/i.test(hit.link || '')) {
+            person.x = hit.link;
+          }
+          if (
+            !person.instagram &&
+            /instagram\.com\/[a-zA-Z0-9._]+\/?$/i.test(hit.link || '') &&
+            !/instagram\.com\/(p|reel|explore)/i.test(hit.link || '')
+          ) {
+            person.instagram = hit.link;
+          }
+        }
+        for (const hit of emailHits) {
+          for (const e of extractEmails(`${hit.title || ''} ${hit.snippet || ''}`)) {
+            emails.add(e);
+          }
+        }
+      })
+    );
+  }
+
+  const primaryPerson = people[0] || null;
+  const trackInfo = detectTrack(`${role} ${extraClean}`) || { track: 'FULLSTACK', label: role || 'tech/design' };
+  const outreach = buildOutreachCopy({
+    company_name: cleanCompany,
+    title: role || `${cleanCompany} opening`,
+    track_label: trackInfo.label,
+    source_channel: platform,
+    pay_band: extractPayBand(`${role} ${extraClean}`),
+    decision_maker_name: primaryPerson?.name || null,
+  });
+
+  return {
+    company: cleanCompany,
+    role: role || `${trackInfo.label} Role`,
+    platform,
+    matched_track: trackInfo.track,
+    people: people.slice(0, 5),
+    brand_socials: brandSocials,
+    emails: Array.from(emails).slice(0, 6),
+    press_mentions: pressMentions,
+    ...outreach,
+    source_url: extraClean.startsWith('http')
+      ? extraClean
+      : brandSocials.instagram || brandSocials.website || brandSocials.x || `https://google.com/search?q=${encodeURIComponent(cleanCompany)}`,
   };
 }

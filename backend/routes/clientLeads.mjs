@@ -1,7 +1,7 @@
 import express from 'express';
 import { pool } from '../src/lead-pipeline/db.mjs';
 import { requireAdmin } from '../src/lead-pipeline/admin/auth.mjs';
-import { runCrackedHunter } from '../services/leadHunter.mjs';
+import { runCrackedHunter, runFounderRecon } from '../services/leadHunter.mjs';
 
 const router = express.Router();
 
@@ -291,14 +291,78 @@ router.post('/hunt', requireAdmin, async (req, res) => {
   }
 });
 
+
+router.post('/recon', requireAdmin, async (req, res) => {
+  try {
+    const dossier = await runFounderRecon(req.body || {});
+    res.json(dossier);
+  } catch (err) {
+    console.error('Founder Recon error:', err);
+    res.status(400).json({ error: err.message || 'Founder Recon failed' });
+  }
+});
+
+router.post('/manual', requireAdmin, async (req, res) => {
+  try {
+    const d = req.body || {};
+    const topPerson = Array.isArray(d.people) && d.people[0] ? d.people[0] : {};
+    const sourceUrl = d.source_url || `manual://${encodeURIComponent(d.company || 'lead')}-${Date.now()}`;
+    const linkedinUrl =
+      topPerson.linkedin ||
+      d.brand_socials?.linkedin_company ||
+      `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${d.company} founder`)}`;
+    const xUrl =
+      topPerson.x ||
+      d.brand_socials?.x ||
+      `https://x.com/search?q=${encodeURIComponent(d.company || '')}&f=live`;
+    const igUrl = topPerson.instagram || d.brand_socials?.instagram || null;
+
+    const { rows } = await pool.query(
+      `INSERT INTO venn_client_leads (
+        source_url, external_apply_url, source_channel, company_name, title,
+        matched_track, matched_builders_count, published_at, contact_email,
+        email_subject, email_draft, dm_draft, linkedin_search_url, x_search_url, status,
+        big_fish_score, hiring_snippet, decision_maker_name, decision_maker_role,
+        decision_maker_linkedin, decision_maker_x, decision_maker_ig
+      ) VALUES (
+        $1,$2,$3,$4,$5,$6,0,NOW(),$7,$8,$9,$10,$11,$12,'new',9,$13,$14,$15,$16,$17,$18
+      ) RETURNING *`,
+      [
+        sourceUrl,
+        sourceUrl,
+        d.platform || 'instagram',
+        d.company || 'Manual Target',
+        d.role || 'Hiring Role',
+        d.matched_track || 'FULLSTACK',
+        d.emails?.[0] || null,
+        d.email_subject || '',
+        d.email_draft || '',
+        d.dm_draft || '',
+        linkedinUrl,
+        xUrl,
+        topPerson.snippet || d.press_mentions?.[0]?.snippet || null,
+        topPerson.name || null,
+        topPerson.role || null,
+        topPerson.linkedin || null,
+        topPerson.x || d.brand_socials?.x || null,
+        igUrl,
+      ]
+    );
+    res.json({ lead: rows[0] });
+  } catch (err) {
+    console.error('Save manual lead error:', err);
+    res.status(500).json({ error: err.message || 'Could not save lead' });
+  }
+});
+
 // GET /api/admin/leads — List leads for the Admin dashboard
 router.get('/', requireAdmin, async (req, res) => {
   try {
     const status = String(req.query.status || 'new');
     const query =
-      status === 'all'
-        ? 'SELECT * FROM venn_client_leads ORDER BY published_at DESC LIMIT 100'
-        : 'SELECT * FROM venn_client_leads WHERE status = $1 ORDER BY published_at DESC LIMIT 100';
+  status === 'all'
+    ? 'SELECT * FROM venn_client_leads ORDER BY COALESCE(big_fish_score, 5) DESC, published_at DESC NULLS LAST LIMIT 100'
+    : 'SELECT * FROM venn_client_leads WHERE status = $1 ORDER BY COALESCE(big_fish_score, 5) DESC, published_at DESC NULLS LAST LIMIT 100';
     const params = status === 'all' ? [] : [status];
     const { rows } = await pool.query(query, params);
     return res.json({ leads: rows });
