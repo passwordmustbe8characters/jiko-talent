@@ -1,6 +1,7 @@
 import express from 'express';
 import { pool } from '../src/lead-pipeline/db.mjs';
 import { requireAdmin } from '../src/lead-pipeline/admin/auth.mjs';
+import { runCrackedHunter } from '../services/leadHunter.mjs';
 
 const router = express.Router();
 
@@ -277,6 +278,16 @@ router.post('/sync', requireAdmin, async (_req, res) => {
   } catch (err) {
     console.error('Lead sync error:', err);
     return res.status(500).json({ error: 'Failed to sync leads from SmartyAcad.' });
+  }
+});
+
+router.post('/hunt', requireAdmin, async (req, res) => {
+  try {
+    const result = await runCrackedHunter();
+    res.json(result);
+  } catch (err) {
+    console.error('Cracked Hunter error:', err);
+    res.status(500).json({ error: err.message || 'Hunter sweep failed' });
   }
 });
 
