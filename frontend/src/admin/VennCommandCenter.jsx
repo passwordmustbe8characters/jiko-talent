@@ -5,6 +5,7 @@ import {
   Award,
   Briefcase,
   Building2,
+  Calendar,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -12,6 +13,7 @@ import {
   ExternalLink,
   Filter,
   Layers,
+  MessageCircle,
   Plus,
   RefreshCw,
   Search,
@@ -25,6 +27,9 @@ import {
   X,
 } from 'lucide-react';
 import { api } from './api';
+
+const CAL_INTERVIEW_URL =
+  import.meta.env.VITE_CAL_INTERVIEW_URL || 'https://cal.com/delight-joseph-c10qlc/interview';
 
 const TRACK_LABELS = {
   frontend: 'Frontend',
@@ -122,6 +127,42 @@ function makeEmptyCandidate() {
     watchout: '',
     clipUrl: '',
   };
+}
+
+function buildCalInterviewUrl(builder) {
+  const url = new URL(CAL_INTERVIEW_URL);
+  if (builder?.name) url.searchParams.set('name', builder.name.trim());
+  if (builder?.email) url.searchParams.set('email', builder.email.trim());
+  const primaryProject = (builder?.githubLink || builder?.driveLink || '').trim();
+  if (primaryProject) url.searchParams.set('project_link', primaryProject);
+  return url.toString();
+}
+
+function normalizeWhatsAppDigits(raw) {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0') && digits.length === 11) {
+    return `234${digits.slice(1)}`;
+  }
+  return digits;
+}
+
+function buildWhatsAppInviteUrl(builder) {
+  const digits = normalizeWhatsAppDigits(builder?.whatsappNumber);
+  if (!digits) return null;
+
+  const firstName = (builder?.name || '').trim().split(/\s+/)[0] || 'there';
+  const project = (builder?.projectTitle || '').trim();
+  const projectClause = project ? ` (${project})` : '';
+  const bookingUrl = buildCalInterviewUrl(builder);
+
+  const message =
+    `Hey ${firstName}, Delight from Venn here.\n\n` +
+    `Checked out your submission${projectClause} — looks solid. Next step to get verified and put in front of hiring teams is a quick 10-minute live walkthrough where you share your screen and show us how you built it (no CV or trivia questions, just your real work).\n\n` +
+    `Pick any 10-min slot that works for you here:\n${bookingUrl}\n\n` +
+    `Make sure you can share your screen on the call. See you on there!`;
+
+  return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
 export default function VennCommandCenter() {
@@ -507,14 +548,14 @@ export default function VennCommandCenter() {
     };
   }, [data]);
 
-const buildersBySource = useMemo(() => {
-  const counts = {};
-  (data?.builders || []).forEach((b) => {
-    const src = String(b.referralSource || 'Direct').trim() || 'Direct';
-    counts[src] = (counts[src] || 0) + 1;
-  });
-  return Object.entries(counts).sort((a, b) => b[1] - a[1]);
-}, [data]);
+  const buildersBySource = useMemo(() => {
+    const counts = {};
+    (data?.builders || []).forEach((b) => {
+      const src = String(b.referralSource || 'Direct').trim() || 'Direct';
+      counts[src] = (counts[src] || 0) + 1;
+    });
+    return Object.entries(counts).sort((a, b) => b[1] - a[1]);
+  }, [data]);
 
   const filteredRequests = useMemo(() => {
     if (!data?.requests) return [];
@@ -894,20 +935,19 @@ const buildersBySource = useMemo(() => {
             </div>
           )}
         </div>
-      
-      {buildersBySource.length > 0 && (
-  <div className="mt-3 border-t border-slate-100 pt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-      Sources:
-    </span>
-    {buildersBySource.map(([source, count]) => (
-      <span key={source} className="rounded-lg bg-[#F4F4F0] px-2 py-1">
-        {source}: <strong className="text-slate-800">{count}</strong>
-      </span>
-    ))}
-  </div>
-)}
-      
+
+        {buildersBySource.length > 0 && (
+          <div className="md:col-span-2 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Sources:
+            </span>
+            {buildersBySource.map(([source, count]) => (
+              <span key={source} className="rounded-lg bg-[#F4F4F0] px-2 py-1">
+                {source}: <strong className="text-slate-800">{count}</strong>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Sub-Tabs & Filter Bar */}
@@ -1026,7 +1066,7 @@ const buildersBySource = useMemo(() => {
                       <p className="mt-0.5 text-xs text-slate-500">
                         Contact: {req.contactName} ({req.email} ·{' '}
                         <a
-                          href={`https://wa.me/${req.whatsapp.replace(/\D/g, '')}`}
+                          href={`https://wa.me/${normalizeWhatsAppDigits(req.whatsapp)}`}
                           target="_blank"
                           rel="noreferrer"
                           className="font-bold text-blue-600 underline"
@@ -1245,6 +1285,7 @@ const buildersBySource = useMemo(() => {
                   filteredBuilders.map((b) => {
                     const alreadyInPack = packCandidates.some((c) => c.studentId === b.id);
                     const currentStage = b.pipelineStatus || 'signed_up';
+                    const waInviteUrl = buildWhatsAppInviteUrl(b);
 
                     return (
                       <tr key={b.id} className="hover:bg-slate-50/70">
@@ -1252,7 +1293,7 @@ const buildersBySource = useMemo(() => {
                           <p className="font-bold text-slate-900">{b.name}</p>
                           <p className="text-slate-500">{b.email}</p>
                           <a
-                            href={`https://wa.me/${(b.whatsappNumber || '').replace(/\D/g, '')}`}
+                            href={`https://wa.me/${normalizeWhatsAppDigits(b.whatsappNumber)}`}
                             target="_blank"
                             rel="noreferrer"
                             className="text-[11px] font-bold text-blue-600 underline"
@@ -1399,21 +1440,59 @@ const buildersBySource = useMemo(() => {
                               </button>
                             )}
 
+                            {/* Primary Action: Pre-filled 10-Min Walkthrough Booking Link */}
+                            <button
+                              type="button"
+                              onClick={() =>
+                                copyText(buildCalInterviewUrl(b), `interview-${b.id}`)
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-blue-600 transition cursor-pointer"
+                              title="Copy pre-filled 10-min Cal.com walkthrough link"
+                            >
+                              {copiedId === `interview-${b.id}` ? (
+                                <>
+                                  <Check className="h-3.5 w-3.5 text-emerald-400" />
+                                  Copied Link
+                                </>
+                              ) : (
+                                <>
+                                  <Calendar className="h-3.5 w-3.5" />
+                                  Copy Interview Link
+                                </>
+                              )}
+                            </button>
+
+                            {/* 1-Click WhatsApp Invite with Pre-filled Booking Link */}
+                            {waInviteUrl && (
+                              <a
+                                href={waInviteUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 transition"
+                                title="Open WhatsApp with invite message + pre-filled booking link"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                                WhatsApp Invite
+                              </a>
+                            )}
+
+                            {/* Secondary Action: Zero-Storage NYSC / Graduation Doc Check */}
                             <button
                               type="button"
                               onClick={() => handleGenerateVerifyLink(b)}
                               disabled={generatingFor === b.id}
-                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-[#F4F4F0] px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:border-slate-400 cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition cursor-pointer"
+                              title="Copy one-time NYSC / graduation doc verification link"
                             >
                               {copiedId === `builder-${b.id}` ? (
                                 <>
-                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
-                                  Copied Verify URL
+                                  <Check className="h-3 w-3 text-emerald-600" />
+                                  Copied Doc Link
                                 </>
                               ) : (
                                 <>
-                                  <Copy className="h-3.5 w-3.5" />
-                                  {generatingFor === b.id ? 'Creating...' : 'Copy Verify Link'}
+                                  <ShieldCheck className="h-3 w-3" />
+                                  {generatingFor === b.id ? 'Creating...' : 'Copy Doc Link'}
                                 </>
                               )}
                             </button>
