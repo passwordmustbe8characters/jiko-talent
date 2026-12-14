@@ -52,8 +52,8 @@ app.use((req, res, next) => {
 
 app.use(express.json());
 app.use('/api/admin/client-leads', clientLeadsRoutes);
-app.use('/api/admin', adminRoutes);
 app.use('/api/admin/venn', vennAdminRouter);
+app.use('/api/admin', adminRoutes);
 app.use('/api/venn', vennRoutes);
 
 app.post('/api/apply', async (req, res) => {

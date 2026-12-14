@@ -3,6 +3,7 @@ import express from 'express';
 import { asc, desc, eq, and } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import multer from 'multer';
+import { requireAdmin } from '../src/lead-pipeline/admin/auth.mjs';
 import { db } from '../db/index.js';
 import {
   students,
@@ -227,13 +228,8 @@ const memoryUpload = multer({
 });
 
 // 4. Generate a single-use verification link (POST /api/venn/verify/create)
-router.post('/verify/create', async (req, res) => {
+async function createVerificationLink(req, res) {
   try {
-    const adminSecret = process.env.ADMIN_SECRET || process.env.ADMIN_PASSWORD;
-    if (adminSecret && req.headers['x-admin-secret'] !== adminSecret) {
-      return res.status(401).json({ error: 'Unauthorized.' });
-    }
-
     const {
       candidateName,
       candidateEmail,
@@ -241,7 +237,7 @@ router.post('/verify/create', async (req, res) => {
       docRequirement,
       packCandidateId,
       expiresInHours = 48,
-    } = req.body;
+    } = req.body || {};
 
     if (!candidateName?.trim() || !roleContext?.trim()) {
       return res.status(400).json({ error: 'candidateName and roleContext are required.' });
@@ -265,7 +261,7 @@ router.post('/verify/create', async (req, res) => {
       })
       .returning();
 
-const baseUrl = process.env.FRONTEND_URL || 'https://usevenn.vercel.app';
+    const baseUrl = (process.env.FRONTEND_URL || 'https://usevenn.xyz').replace(/\/$/, '');
     return res.status(201).json({
       token: created.token,
       verifyUrl: `${baseUrl}/verify/${created.token}`,
@@ -275,6 +271,15 @@ const baseUrl = process.env.FRONTEND_URL || 'https://usevenn.vercel.app';
     console.error('Error creating verification token:', err);
     return res.status(500).json({ error: 'Could not create verification link.' });
   }
+}
+
+// 4. Generate a single-use verification link (POST /api/venn/verify/create)
+router.post('/verify/create', async (req, res) => {
+  const adminSecret = process.env.ADMIN_SECRET || process.env.ADMIN_PASSWORD;
+  if (adminSecret && req.headers['x-admin-secret'] !== adminSecret) {
+    return res.status(401).json({ error: 'Unauthorized.' });
+  }
+  return createVerificationLink(req, res);
 });
 
 // 5. Inspect verification token metadata (GET /api/venn/verify/:token)
@@ -384,6 +389,9 @@ router.post('/verify/:token', (req, res) => {
 });
 // --- VENN ADMIN COMMAND CENTER (Protected by /api/admin auth middleware) ---
 export const vennAdminRouter = express.Router();
+vennAdminRouter.use(requireAdmin);
+
+vennAdminRouter.post('/verify/create', createVerificationLink);
 
 vennAdminRouter.get('/overview', async (_req, res) => {
   try {
@@ -609,9 +617,9 @@ vennAdminRouter.patch('/builders/:id/stage', async (req, res) => {
     };
 
     const [updated] = await db
-      .update(jikoStudents)
+      .update(students)
       .set(updatePayload)
-      .where(eq(jikoStudents.id, id))
+      .where(eq(students.id, id))
       .returning();
 
     if (!updated) {
